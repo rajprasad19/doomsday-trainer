@@ -24,3 +24,7 @@ test("fetch lands and Lion's Eye Diamond don't count", () => {
 test('a Lotus Petal already in play counts when untapped', () => {
   expect(blackManaAvailable(stateWith({ battlefield: ['Lotus Petal'] }))).toBe(1);
 });
+
+test("Cavern of Souls doesn't count: its colored mana only casts creatures", () => {
+  expect(blackManaAvailable(stateWith({ battlefield: ['Cavern of Souls'] }))).toBe(0);
+});

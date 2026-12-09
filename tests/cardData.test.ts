@@ -48,3 +48,10 @@ test('mv matches cost', () => {
 test('at least 140 cards', () => {
   expect(CARD_DATA.length).toBeGreaterThanOrEqual(140);
 });
+
+test('pile cards the wiki uses are bundled', () => {
+  for (const n of ['Pact of Negation', 'Ideas Unbound', "Night's Whisper", 'Predict', 'Deep Analysis', 'Baleful Strix',
+    'Sheoldred, the Apocalypse', 'Undercity Sewers', 'Grindstone', 'Prismatic Ending']) {
+    expect(findCard(n), n).toBeDefined();
+  }
+});

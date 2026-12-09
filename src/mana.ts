@@ -1,19 +1,20 @@
 import { findCard } from './cards/index';
 import type { GameState } from './state';
 
-const LED = "Lion's Eye Diamond";
+// LED empties your hand; Cavern's colored mana only casts creatures.
+const NOT_FOR_DOOMSDAY = new Set(["Lion's Eye Diamond", 'Cavern of Souls']);
 
-/** Does this card, on the battlefield or in hand, give black mana in this approximation? */
+/** Does this card, on the battlefield or in hand, give black mana for Doomsday in this approximation? */
 export function makesBlack(name: string): boolean {
-  if (name === LED) return false;
+  if (NOT_FOR_DOOMSDAY.has(name)) return false;
   return findCard(name)?.produces?.includes('B') ?? false;
 }
 
 /**
  * How much black mana you could make right now. An approximation, not the rules:
  * floating B, +1 per untapped permanent that makes B, +1 per Lotus Petal in hand,
- * then +2 per Dark Ritual in hand once there is at least 1. LED and fetch lands
- * don't count.
+ * then +2 per Dark Ritual in hand once there is at least 1. LED, Cavern of Souls
+ * and fetch lands don't count.
  */
 export function blackManaAvailable(s: GameState): number {
   let total = s.mana.B;

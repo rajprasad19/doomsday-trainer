@@ -98,7 +98,61 @@ describe('parseDecklist', () => {
   });
 });
 
+const ESPER_MEANDECK = `4 Baleful Strix
+1 Street Wraith
+1 Thassa's Oracle
+2 Teferi, Time Raveler
+4 Brainstorm
+1 Consider
+4 Dark Ritual
+4 Doomsday
+2 Duress
+1 Edge of Autumn
+2 Flusterstorm
+4 Force of Will
+1 Lion's Eye Diamond
+2 Lotus Petal
+4 Ponder
+1 Predict
+3 Preordain
+1 Thoughtseize
+1 Unearth
+1 Cavern of Souls
+1 Marsh Flats
+1 Tundra
+4 Polluted Delta
+1 Scrubland
+4 Flooded Strand
+1 Island
+1 Swamp
+3 Underground Sea
+
+Sideboard
+1 Dakkon, Shadow Slayer
+1 Force of Negation
+2 Monastery Mentor
+1 Nihil Spellbomb
+1 Plains
+3 Prismatic Ending
+4 Swords to Plowshares
+2 Tombstalker
+`;
+
+test("a second real list (Esper Meandeck from doomsday.wiki) only lacks sideboard oddities", () => {
+  const r = parseDecklist(ESPER_MEANDECK);
+  expect(total(r.main)).toBe(60);
+  expect(total(r.side)).toBe(15);
+  expect(r.errors).toEqual([]);
+  expect(r.unknown).toEqual(['Dakkon, Shadow Slayer', 'Monastery Mentor', 'Nihil Spellbomb', 'Tombstalker']);
+});
+
 describe('default list', () => {
+  test("is Turbo Meandeck by Monkeyscantcry: 3 Street Wraith, 1 Consider, 1 Island, no Swamp", () => {
+    const r = parseDecklist(DEFAULT_LIST_TEXT);
+    const count = (n: string) => r.main.find((e) => e.name === n)?.count ?? 0;
+    expect([count('Street Wraith'), count('Consider'), count('Island'), count('Swamp'), count('Pact of Negation')]).toEqual([3, 1, 1, 0, 1]);
+  });
+
   test('parses with 60 main, 15 side, no unknown, no errors', () => {
     const r = parseDecklist(DEFAULT_LIST_TEXT);
     expect(total(r.main)).toBe(60);

@@ -4,7 +4,7 @@ export type Zone = 'hand' | 'battlefield' | 'graveyard' | 'library' | 'exile' | 
 /** Your main phase, or the opponent's end step (you untap, then draw). */
 export type Step = 'main' | 'oppEnd';
 export type ManaPool = Record<ManaColor, number>;
-export type InteractionId = 'force' | 'daze' | 'stifle' | 'surgical' | 'mindbreak' | 'counterspell' | 'discard' | 'none';
+export type InteractionId = 'force' | 'daze' | 'removal' | 'stifle' | 'surgical' | 'mindbreak' | 'counterspell' | 'discard' | 'none';
 
 export interface CardInstance { id: string; name: string; tapped: boolean }
 

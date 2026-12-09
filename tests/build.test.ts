@@ -41,8 +41,8 @@ describe('buildFromTemplate', () => {
   });
 
   test('missing fixed card → ok:false listing each missing copy', () => {
-    const r = buildFromTemplate(tmpl({ hand: ['Cabal Ritual', 'Cabal Ritual', 'Lotus Petal'] }), deck);
-    expect(r).toEqual({ ok: false, missing: ['Cabal Ritual', 'Cabal Ritual'] });
+    const r = buildFromTemplate(tmpl({ hand: ['Gitaxian Probe', 'Gitaxian Probe', 'Lotus Petal'] }), deck);
+    expect(r).toEqual({ ok: false, missing: ['Gitaxian Probe', 'Gitaxian Probe'] });
   });
 
   test('reference needing a card absent from the list is hidden with missing name', () => {
@@ -53,11 +53,11 @@ describe('buildFromTemplate', () => {
     expect(r.hidden).toEqual([{ ref, missing: ['Gitaxian Probe'] }]);
   });
 
-  test('reference needing 2 Edge of Autumn when list has 1 is hidden', () => {
-    const ref = { pile: ['Edge of Autumn', 'Edge of Autumn', 'Ponder', 'Brainstorm', 'Daze'], why: 'w', line: ['1'] };
+  test("reference needing 2 Lion's Eye Diamond when list has 1 is hidden", () => {
+    const ref = { pile: ["Lion's Eye Diamond", "Lion's Eye Diamond", 'Ponder', 'Brainstorm', 'Daze'], why: 'w', line: ['1'] };
     const r = buildFromTemplate(tmpl({ references: [ref] }), deck);
     if (!r.ok) throw new Error('expected ok');
-    expect(r.hidden[0]?.missing).toEqual(['Edge of Autumn']);
+    expect(r.hidden[0]?.missing).toEqual(["Lion's Eye Diamond"]);
   });
 
   test('reference using a graveyard card counts it as available', () => {

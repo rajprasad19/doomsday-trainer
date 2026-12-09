@@ -49,10 +49,15 @@ export function dealRandomSpot(deck: ParseResult, seed: number, opts: SpotOption
   const dead = Math.floor(rand() * 3);
   for (let i = 0; i < dead; i++) { const c = take((x) => !isLand(x)); if (c) put('graveyard', c); }
 
+  // Top up to BBB: a black land from the library first, then Lotus Petal, then Dark Ritual.
   while (blackManaAvailable(s) < 3) {
     const l = take((x) => isLand(x) && makesBlack(x));
-    if (!l) return { ok: false, reason: "This list doesn't have enough black mana to cast Doomsday." };
-    put('battlefield', l);
+    if (l) { put('battlefield', l); continue; }
+    const petal = take((x) => x === 'Lotus Petal');
+    if (petal) { put('hand', petal); continue; }
+    const ritual = blackManaAvailable(s) >= 1 ? take((x) => x === 'Dark Ritual') : undefined;
+    if (ritual) { put('hand', ritual); continue; }
+    return { ok: false, reason: "This list doesn't have enough black mana to cast Doomsday." };
   }
 
   for (const c of bag) put('library', c);
