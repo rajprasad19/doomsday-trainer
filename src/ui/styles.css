@@ -146,3 +146,7 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .flag-form { display: grid; gap: 6px; margin-top: 8px; }
 .grades button[aria-pressed="true"] { background: var(--accent-soft); }
 .pip { font-family: var(--mono); }
+.scenario-list { padding: 0; list-style: none; }
+.zone-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; }
+.pile-slots { padding: 0; list-style: none; }
+.pile li { display: list-item; }

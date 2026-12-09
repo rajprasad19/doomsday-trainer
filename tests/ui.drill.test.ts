@@ -68,6 +68,19 @@ describe('drill screen', () => {
     buttonIn(islandAfter, 'Untap');
   });
 
+  test('acting inside a drill keeps the scroll position; changing screens scrolls to the top', () => {
+    let scrolls = 0;
+    window.scrollTo = () => { scrolls++; };
+    openScenario('s01');
+    const afterOpen = scrolls;
+    expect(afterOpen).toBeGreaterThan(0);
+    ($('.counter[data-field="life"] button[aria-label="Life minus one"]') as HTMLButtonElement).click();
+    button('Resolve Doomsday').click();
+    expect(scrolls).toBe(afterOpen);
+    button('← Drills').click();
+    expect(scrolls).toBe(afterOpen + 1);
+  });
+
   test('pile builder adds, reorders, removes; Lock enabled only at the required count', () => {
     openScenario('s01');
     button('Resolve Doomsday').click();

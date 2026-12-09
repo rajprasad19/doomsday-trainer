@@ -48,6 +48,7 @@ function routeFromHash(hash: string): Route {
 
 export function boot(root: HTMLElement, store: Store = createStore()): App {
   let rendered: Route | undefined;
+  let renderedDrill: DrillSession | undefined;
 
   const app: App = {
     root, store,
@@ -63,12 +64,15 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
     render() {
       let route = routeFromHash(location.hash);
       if (route === 'drill' && !app.drill) route = 'home';
+      // Scroll to the top only on a new screen (or a new drill), never when the same screen redraws.
+      const changed = route !== rendered || (route === 'drill' && app.drill !== renderedDrill);
       rendered = route;
+      renderedDrill = app.drill;
       clear(root);
       if (route === 'lists') renderLists(root, app);
       else if (route === 'drill') renderDrill(root, app);
       else renderHome(root, app);
-      window.scrollTo?.(0, 0);
+      if (changed) window.scrollTo?.(0, 0);
     },
     setActiveList(id) {
       store.setActiveList(id);

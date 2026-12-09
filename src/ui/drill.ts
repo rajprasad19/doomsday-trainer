@@ -14,7 +14,9 @@ const GRADE_LABEL: Record<Grade, string> = { got: 'Got it', close: 'Close', miss
 const ZONE_LABEL: Record<Zone, string> = {
   stack: 'Stack', battlefield: 'Battlefield', hand: 'Hand', graveyard: 'Graveyard', exile: 'Exile', library: 'Library',
 };
-const ZONE_ORDER: Zone[] = ['stack', 'battlefield', 'hand', 'graveyard', 'exile', 'library'];
+// The pile is the point of the drill, so the library sits up with the stack and hand; exile goes last.
+const ZONE_ORDER: Zone[] = ['stack', 'hand', 'battlefield', 'library', 'graveyard', 'exile'];
+const COLLAPSE_OVER = 8;
 const MOVES: { label: string; to: Zone; at?: 'top' | 'bottom' }[] = [
   { label: 'To hand', to: 'hand' },
   { label: 'To battlefield', to: 'battlefield' },
@@ -76,7 +78,9 @@ export function renderDrill(root: HTMLElement, app: App): void {
     }
     // The stack reads top first.
     const shown = zone === 'stack' ? [...cards].reverse() : cards;
-    return h('ul', { class: 'cards' }, shown.map((c) => h('li', {}, cardButton(c, zone))));
+    const list = h('ul', { class: 'cards' }, shown.map((c) => h('li', {}, cardButton(c, zone))));
+    // Doomsday exiles most of the deck: keep that wall of cards out of the way.
+    return cards.length > COLLAPSE_OVER ? h('details', { class: 'zone-more' }, h('summary', {}, `Show all ${cards.length}`), list) : list;
   };
 
   const counter = (field: 'life' | 'storm', label: string, value: number) => h('div', { class: 'counter', 'data-field': field },
