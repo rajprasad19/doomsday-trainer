@@ -1,0 +1,107 @@
+/*
+  VOICE: a practice partner at the kitchen table; plain words, no hype, Magic terms used as players use them.
+  IDEA: the pile is the hero; everything else is the table it sits on.
+  PICTURE: a felt playmat under a reading lamp; cards are paper slips, the stack is a short column.
+  COLOUR AND TYPE: ink on paper by day, paper on slate by night; one deep violet accent for "your move", system fonts only.
+  LAYOUT: one column on a phone, a side rail from 900px; 44px tap targets everywhere; nothing wider than 360px is required.
+*/
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f4ef, #15161a);
+  --panel: light-dark(#ffffff, #1e2026);
+  --ink: light-dark(#1d1d21, #ecebe6);
+  --muted: light-dark(#5d5b57, #a5a39d);
+  --line: light-dark(#dedad2, #33363e);
+  --accent: light-dark(#5b3fb0, #b9a4ff);
+  --accent-ink: light-dark(#ffffff, #15161a);
+  --accent-soft: light-dark(#ece6fb, #2b2545);
+  --good: light-dark(#21733d, #7fd69a);
+  --warn: light-dark(#8a5a00, #f0c26a);
+  --bad: light-dark(#a42828, #ff8f8f);
+  --radius: 10px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
+#app { max-width: 1100px; margin: 0 auto; padding: 0 12px 32px; }
+h1 { font-size: 1.35rem; margin: 0; line-height: 1.2; }
+h2 { font-size: 1.1rem; margin: 0 0 8px; }
+h3 { font-size: 1rem; margin: 12px 0 6px; }
+p { margin: 0 0 8px; }
+a { color: var(--accent); }
+ul { margin: 0; padding: 0; list-style: none; }
+
+button, select, input, textarea { font: inherit; color: inherit; }
+button {
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.small { min-height: 36px; padding: 4px 10px; font-size: .9rem; }
+button.danger { background: var(--bad); color: var(--accent-ink); border-color: var(--bad); }
+button.danger-text { color: var(--bad); }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+select, input, textarea {
+  min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); width: 100%;
+}
+textarea { font-family: var(--mono); font-size: .9rem; resize: vertical; }
+.label { display: block; font-weight: 600; margin: 10px 0 4px; }
+
+header.top { display: flex; align-items: center; gap: 12px; padding: 14px 0; flex-wrap: wrap; }
+header.top .back { flex: none; }
+.lede, .hint { color: var(--muted); }
+.small { font-size: .875rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { display: inline-block; padding: 1px 8px; margin-left: 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .8rem; font-weight: 600; }
+.tag { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; font-size: .8rem; color: var(--muted); }
+.flagged { color: var(--warn); font-weight: 600; }
+.needs { color: var(--bad); }
+.error, .parse-errors li, .import-errors li { color: var(--bad); }
+.warnings li { color: var(--warn); }
+.empty { color: var(--muted); font-style: italic; }
+.code { font-family: var(--mono); }
+
+/* Home */
+.home { display: grid; gap: 12px; }
+@media (min-width: 900px) { .home { grid-template-columns: 320px 1fr; align-items: start; } }
+.drills-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.scenario-list li, .list-rows li { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; }
+.scenario-list li:first-child, .list-rows li:first-child { border-top: 0; }
+.scenario-list .open { text-align: left; width: 100%; display: flex; justify-content: space-between; gap: 8px; }
+.scenario-list .title { font-weight: 600; }
+.dots { color: var(--accent); letter-spacing: 2px; }
+.meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: .875rem; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.confirm-text { font-weight: 600; }
+.import-panel summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+
+/* Lists */
+.list-name { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.feedback { margin-top: 8px; display: grid; gap: 6px; }
+.unknown-card { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 4px 0; }
+.unknown-card textarea { flex-basis: 100%; }
+
+/* Sheets and copy fallback */
+.overlay { position: fixed; inset: 0; background: rgb(0 0 0 / .45); display: grid; place-items: end center; z-index: 10; padding: 12px; }
+@media (min-width: 600px) { .overlay { place-items: center; } }
+.sheet { background: var(--panel); border-radius: var(--radius); width: min(560px, 100%); max-height: 85vh; overflow: auto; padding: 16px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sheet-body { white-space: pre-line; }
+.sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.card-meta { color: var(--muted); font-size: .9rem; }
+.cost { font-family: var(--mono); }
+.copy-fallback-wrap { margin-top: 6px; }
+.copy-fallback { min-height: 120px; }
+.flash { color: var(--good); font-weight: 600; }
+
+footer.foot { margin-top: 24px; color: var(--muted); font-size: .875rem; }
+footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }

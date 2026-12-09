@@ -1,2 +1,4 @@
-const root = document.getElementById('app');
-if (root) root.textContent = 'Doomsday Trainer';
+import './ui/styles.css';
+import { boot } from './ui/app';
+
+boot(document.getElementById('app')!);
