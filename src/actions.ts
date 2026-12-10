@@ -1,5 +1,6 @@
 import type { ManaColor } from './cards/types';
 import { landColors } from './engine/cost';
+import { applyChoice } from './engine/run';
 import { mulberry32 } from './rng';
 import { findInstance, type GameState, type Zone } from './state';
 
@@ -14,6 +15,8 @@ export type Action =
   | { type: 'startTurn' }
   /** Tap a mana source for one mana of `color`. */
   | { type: 'activate'; id: string; ability: 'mana'; color: ManaColor }
+  /** Answer the pending choice. */
+  | { type: 'choose'; picks: string[] }
   /** Doomsday resolving: instance ids from library + graveyard, top card first. */
   | { type: 'lockPile'; pile: string[] };
 
@@ -33,7 +36,8 @@ export function checkOutcome(s: GameState): void {
   if (!s.outcome && s.life <= 0) s.outcome = { result: 'lost', reason: LOST_NO_LIFE };
 }
 
-function drawCards(s: GameState, n: number): void {
+/** Draw n; drawing from an empty library loses. Mutates `s`. */
+export function drawCards(s: GameState, n: number): void {
   for (let i = 0; i < n; i++) {
     const top = s.zones.library.shift();
     if (!top) {
@@ -52,8 +56,7 @@ export function pileRequirement(s: GameState): number {
 /** Pure: returns a new state and never touches `s`. Throws on an invalid action. */
 export function reduce(s: GameState, a: Action): GameState {
   if (s.outcome) throw new Error('The game is over.');
-  // 'choose' (Task 3) is the one action allowed while a choice waits.
-  if (s.pending && (a.type as string) !== 'choose') throw new Error('Finish the current choice first.');
+  if (s.pending && a.type !== 'choose') throw new Error('Finish the current choice first.');
   const next = apply(structuredClone(s), a);
   checkOutcome(next);
   return next;
@@ -110,6 +113,9 @@ function apply(next: GameState, a: Action): GameState {
       next.mana[a.color] += 1;
       return next;
     }
+    case 'choose':
+      applyChoice(next, a.picks);
+      return next;
     case 'lockPile':
       return lockPile(next, a.pile);
   }
