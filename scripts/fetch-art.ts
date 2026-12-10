@@ -1,0 +1,60 @@
+import sharp from 'sharp';
+import type { ArtEntry } from '../src/cards/art.ts';
+import { normalizeName } from '../src/cards/normalize.ts';
+
+// Fetches each card's art from Scryfall and shrinks it for the tiles.
+// Scryfall's API rules: a descriptive User-Agent, an Accept header, and 50–100 ms between requests.
+
+export const USER_AGENT = 'DoomsdayTrainer/0.1 (+https://github.com/rajprasad19/doomsday-trainer)';
+const API = 'https://api.scryfall.com/cards/named?exact=';
+const GAP_MS = 100;
+const TILE_WIDTH = 160;
+
+type Images = { artCrop: string; normal: string; artist: string };
+
+/** The art crop, full image and artist of a Scryfall card: the card's own, else its front face's. */
+export function pickImages(card: unknown): Images | undefined {
+  const read = (x: unknown): Images | undefined => {
+    const o = x as { image_uris?: { art_crop?: unknown; normal?: unknown }; artist?: unknown } | null;
+    const art = o?.image_uris?.art_crop;
+    const normal = o?.image_uris?.normal;
+    if (typeof art !== 'string' || typeof normal !== 'string') return undefined;
+    return { artCrop: art, normal, artist: typeof o?.artist === 'string' ? o.artist : '' };
+  };
+  const faces = (card as { card_faces?: unknown[] } | null)?.card_faces;
+  return read(card) ?? (Array.isArray(faces) ? read(faces[0]) : undefined);
+}
+
+/** Shrink an image to tile width as a WebP data URI. */
+export async function shrinkArt(bytes: Uint8Array): Promise<string> {
+  const out = await sharp(bytes).resize({ width: TILE_WIDTH }).webp({ quality: 60 }).toBuffer();
+  return `data:image/webp;base64,${out.toString('base64')}`;
+}
+
+export interface FetchDeps { fetch: typeof fetch; sleep: (ms: number) => Promise<void>; log: (s: string) => void }
+
+/** Art for each name, keyed by normalizeName; a card Scryfall can't give is logged and skipped. */
+export async function fetchArt(names: string[], deps: FetchDeps): Promise<Record<string, ArtEntry>> {
+  const out: Record<string, ArtEntry> = {};
+  let first = true;
+  const get = async (url: string, headers: Record<string, string>) => {
+    if (!first) await deps.sleep(GAP_MS);
+    first = false;
+    return deps.fetch(url, { headers });
+  };
+  for (const name of names) {
+    try {
+      const res = await get(API + encodeURIComponent(name), { 'User-Agent': USER_AGENT, Accept: 'application/json' });
+      if (!res.ok) { deps.log(`skip ${name}: Scryfall answered ${res.status}`); continue; }
+      const images = pickImages(await res.json());
+      if (!images) { deps.log(`skip ${name}: no images`); continue; }
+      const img = await get(images.artCrop, { 'User-Agent': USER_AGENT });
+      if (!img.ok) { deps.log(`skip ${name}: art answered ${img.status}`); continue; }
+      const art = await shrinkArt(new Uint8Array(await img.arrayBuffer()));
+      out[normalizeName(name)] = { art, artist: images.artist, image: images.normal };
+    } catch (e) {
+      deps.log(`skip ${name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return out;
+}

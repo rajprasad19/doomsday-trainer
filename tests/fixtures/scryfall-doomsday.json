@@ -1,0 +1,9 @@
+{
+  "object": "card",
+  "name": "Doomsday",
+  "artist": "Adrian Smith",
+  "image_uris": {
+    "normal": "https://cards.scryfall.io/normal/front/a/b/doomsday.jpg?1",
+    "art_crop": "https://cards.scryfall.io/art_crop/front/a/b/doomsday.jpg?1"
+  }
+}
