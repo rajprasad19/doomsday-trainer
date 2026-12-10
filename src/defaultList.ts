@@ -1,0 +1,39 @@
+export const DEFAULT_LIST_ID = 'default';
+export const DEFAULT_LIST_NAME = 'Turbo Meandeck (Monkeyscantcry)';
+export const DEFAULT_LIST_NOTE = 'Straight Dimir Doomsday by Monkeyscantcry, from the doomsday.wiki decklist compendium. Paste your own list to replace it.';
+export const DEFAULT_LIST_SOURCE = 'https://ddft.wiki/appendices/decklists';
+
+export const DEFAULT_LIST_TEXT = `3 Street Wraith
+2 Thassa's Oracle
+4 Brainstorm
+3 Cabal Ritual
+1 Consider
+4 Dark Ritual
+2 Daze
+4 Doomsday
+1 Duress
+2 Edge of Autumn
+4 Force of Will
+1 Lion's Eye Diamond
+3 Lotus Petal
+1 Pact of Negation
+4 Personal Tutor
+4 Ponder
+1 Thoughtseize
+1 Cavern of Souls
+3 Flooded Strand
+1 Island
+2 Misty Rainforest
+3 Polluted Delta
+2 Scalding Tarn
+4 Underground Sea
+
+Sideboard
+2 Flusterstorm
+2 Force of Negation
+1 Snuff Out
+1 Relic of Progenitus
+3 Leyline of the Void
+3 Subtlety
+3 Sheoldred, the Apocalypse
+`;
