@@ -1,6 +1,9 @@
 // Smoke test for the built page: node e2e/smoke.mjs [screenshot dir]
-// Opens dist/index.html from disk, plays drill s01 to the answers, grades it, reloads,
-// then deals a random spot. Fails on any console error or any non-file request.
+// Opens dist/index.html from disk and plays it the way a person would, by tapping:
+// drill s01 from Doomsday to "You won.", Check and grade; a reload keeps the grade;
+// the Force drill shows the opponent's Force on the stack; a random spot is dealt and
+// crowded with an 8-card hand and 7 permanents without overflowing the screen.
+// Fails on any console error or any request that isn't file://.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -15,7 +18,6 @@ if (!existsSync(page_)) { console.error('smoke: run `npm run build` first'); pro
 const shots = process.argv[2] ?? join(here, '..', 'e2e-shots');
 mkdirSync(shots, { recursive: true });
 
-const PILE = ['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm'];
 const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); };
 
@@ -27,32 +29,103 @@ try {
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('request', (r) => { if (!r.url().startsWith('file://')) problems.push(`network request: ${r.url()}`); });
 
-  await page.goto(pathToFileURL(page_).href);
-  await page.locator('[data-scenario="s01"] .open').waitFor();
-  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `home overflows ${width}px`);
-  await page.screenshot({ path: join(shots, `home-${width}.png`), fullPage: true });
+  const fits = async (where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where} overflows ${width}px`);
+  const shot = async (name) => { await page.waitForTimeout(300); await page.screenshot({ path: join(shots, `${name}-${width}.png`), fullPage: true }); };
+  const button = (name, scope = page) => scope.getByRole('button', { name, exact: true });
+  const coach = (name) => button(name, page.locator('.bar')).click();
+  const banner = () => page.locator('.banner-text').textContent();
+  /** Lift a card and play one of its moves (the primary move when no label is given). */
+  const play = async (name, label, zone = 'hand') => {
+    await page.locator(`[data-zone="${zone}"] .tile[data-name="${name}"]`).first().click();
+    const sheet = page.locator('.moves');
+    await (label ? button(label, sheet) : sheet.locator('.move button.primary').first()).click();
+  };
+  const openDrill = async (id) => {
+    await page.goto(pathToFileURL(page_).href);
+    await button('All drills').click();
+    await page.locator(`[data-scenario="${id}"] .open`).click();
+  };
+  const buildPile = async (names) => {
+    await coach('Resolve Doomsday');
+    for (const name of names) await page.locator(`.pool button[data-name="${name}"]`).click();
+    await shot('builder');
+    await button('Lock in pile').click();
+  };
 
-  await page.locator('[data-scenario="s01"] .open').click();
-  await page.getByRole('button', { name: 'Resolve Doomsday' }).click();
-  for (const name of PILE) await page.locator(`.pool button[data-name="${name}"]`).click();
-  await page.screenshot({ path: join(shots, `builder-${width}.png`), fullPage: true });
-  await page.getByRole('button', { name: 'Lock in pile' }).click();
+  // Home.
+  await page.goto(pathToFileURL(page_).href);
+  await page.locator('.next-drill').waitFor();
+  await fits('home');
+  await shot('home');
+
+  // s01, played by tapping, to a win.
+  await openDrill('s01');
+  await buildPile(['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm']);
   const life = await page.locator('.counter[data-field="life"] .value').textContent();
   check(life === '10', `life after lock is ${life}, expected 10`);
-  await page.getByRole('button', { name: 'Show answers' }).click();
-  await page.getByRole('button', { name: 'Got it' }).click();
-  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `drill overflows ${width}px`);
-  await page.screenshot({ path: join(shots, `drill-${width}.png`), fullPage: true });
+  await coach('Start my turn');
+  await play('Consider');
+  await coach('Resolve');
+  await button('Confirm', page.locator('.choice')).click();
+  await play('Street Wraith', 'Cycle (2 life)');
+  await coach('Resolve');
+  await fits('drill');
+  await shot('drill');
+  await play("Thassa's Oracle");
+  await coach('Resolve');
+  await coach('Resolve');
+  const won = await banner();
+  check(won === 'You won.', `s01 banner at the end: "${won}"`);
+  await coach('Check');
+  await button('Got it').click();
+  await button('Flag as wrong').click();
+  await page.locator('textarea.flag-note').fill('Step 3 should be Ponder');
+  await button('Save flag').click();
+  const report = await page.locator('.report a').getAttribute('href');
+  check(report?.startsWith('https://github.com/rajprasad19/doomsday-trainer/issues/new?'), `report link: ${report}`);
+  await fits('check');
+  await shot('check');
+  await button('Clear flag').click();
 
-  await page.goto(pathToFileURL(page_).href);
+  // The grade survives a reload.
   await page.reload();
+  await button('All drills').click();
   const row = await page.locator('[data-scenario="s01"]').textContent();
   check(row?.includes('Got it'), `s01 row after reload: "${row}"`);
 
-  await page.getByRole('button', { name: 'Deal a random spot' }).click();
-  const hand = await page.locator('[data-zone="hand"] .card').allTextContents();
+  // The Force drill: casting the Oracle draws their Force onto the stack.
+  await openDrill('s08');
+  await buildPile(['Street Wraith', 'Edge of Autumn', "Thassa's Oracle", 'Brainstorm', 'Ponder']);
+  await coach('Start my turn');
+  await play('Street Wraith', 'Cycle (2 life)');
+  await coach('Resolve');
+  await play('Edge of Autumn', 'Cycle (sacrifice a land)');
+  await button('Underground Sea', page.locator('.moves')).first().click();
+  await coach('Resolve');
+  await play("Thassa's Oracle");
+  check(await page.locator('[data-zone="stack"] .opp-item').count() === 1, 'no opponent item on the stack after casting the Oracle');
+  await shot('force');
+
+  // A random spot, then a crowded table.
+  await page.goto(pathToFileURL(page_).href);
+  await button('Random spot').click();
+  await button('Deal a random spot').click();
+  const hand = await page.locator('[data-zone="hand"] .tile').evaluateAll((ts) => ts.map((t) => t.getAttribute('data-name')));
   check(hand.includes('Doomsday'), `random spot hand: ${hand.join(', ')}`);
-  await page.screenshot({ path: join(shots, `spot-${width}.png`), fullPage: true });
+  await shot('spot');
+  const fetchTo = async (zone) => {
+    await page.locator('.deck').click();
+    await page.locator('.search-list button').first().click();
+    await button('More moves…', page.locator('.moves')).click();
+    await button(zone === 'hand' ? 'To hand' : 'To battlefield', page.locator('.moves')).click();
+  };
+  while (await page.locator('[data-zone="hand"] .tile').count() < 8) await fetchTo('hand');
+  while (await page.locator('[data-zone="battlefield"] .tile').count() < 7) await fetchTo('battlefield');
+  await fits('crowded table');
+  await shot('crowded');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await fits('crowded table, dark');
+  await shot('crowded-dark');
 } finally {
   await browser.close();
 }

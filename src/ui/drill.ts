@@ -1,23 +1,21 @@
 import type { Action } from '../actions';
+import { findCard } from '../cards/index';
 import type { ManaColor } from '../cards/types';
+import { coach, mainMoves, type CoachButton, type Move } from '../engine/coach';
+import { devotionToBlue, landColors } from '../engine/cost';
+import { hasSubtype, isBlue, isLand } from '../engine/play';
 import { applyAction, resetHistory, undo } from '../history';
 import { INTERACTIONS } from '../interactions';
-import { MANA_COLORS, type CardInstance, type GameState, type Zone } from '../state';
-import { GRADES, type Grade } from '../storage';
+import { findInstance, MANA_COLORS, type CardInstance, type GameState, type InteractionId, type Zone } from '../state';
 import type { App, DrillSession } from './app';
 import { openCardSheet } from './cardSheet';
-import { copyText, h, openSheet } from './dom';
-import { wikiFor } from './links';
+import { checkView } from './checkView';
+import { h, openSheet } from './dom';
 import { renderPileBuilder } from './pileBuilder';
+import { tile } from './tile';
 
-const GRADE_LABEL: Record<Grade, string> = { got: 'Got it', close: 'Close', missed: 'Missed' };
-const ZONE_LABEL: Record<Zone, string> = {
-  stack: 'Stack', battlefield: 'Battlefield', hand: 'Hand', graveyard: 'Graveyard', exile: 'Exile', library: 'Library',
-};
-// The pile is the point of the drill, so the library sits up with the stack and hand; exile goes last.
-const ZONE_ORDER: Zone[] = ['stack', 'hand', 'battlefield', 'library', 'graveyard', 'exile'];
-const COLLAPSE_OVER = 8;
-const MOVES: { label: string; to: Zone; at?: 'top' | 'bottom' }[] = [
+const ORACLE = "Thassa's Oracle";
+const ZONE_MOVES: { label: string; to: Zone; at?: 'top' | 'bottom' }[] = [
   { label: 'To hand', to: 'hand' },
   { label: 'To battlefield', to: 'battlefield' },
   { label: 'To stack', to: 'stack' },
@@ -28,110 +26,271 @@ const MOVES: { label: string; to: Zone; at?: 'top' | 'bottom' }[] = [
 ];
 
 // Screen state that lives as long as one drill session.
-interface DrillUi { session?: DrillSession; building: boolean; picked: string[]; showAnswers: boolean; flagging: boolean; error?: string }
-let ui: DrillUi = { building: false, picked: [], showAnswers: false, flagging: false };
+interface DrillUi {
+  session?: DrillSession;
+  /** The card lifted off the table, whose moves are showing. */
+  lifted?: string;
+  /** Index of a move in the lifted card's list that is asking for its colour, land or card. */
+  asking?: number;
+  moreMoves: boolean;
+  /** The pending choice's picks so far, in tap order. */
+  picks: string[];
+  pilePicked: string[];
+  checking: boolean;
+  flagging: boolean;
+  error?: string;
+}
+let ui: DrillUi = fresh();
+function fresh(session?: DrillSession): DrillUi {
+  return { session, moreMoves: false, picks: [], pilePicked: [], checking: false, flagging: false };
+}
 
 export function renderDrill(root: HTMLElement, app: App): void {
   const d = app.drill!;
-  if (ui.session !== d) ui = { session: d, building: false, picked: [], showAnswers: false, flagging: false };
+  if (ui.session !== d) ui = fresh(d);
   const s = d.history.present;
+  const extra = app.extra;
   const rerender = () => app.render();
+
+  /** Apply actions through the history; an engine refusal shows as an error. */
   const act = (...actions: Action[]) => {
     try {
-      for (const a of actions) d.history = applyAction(d.history, a);
+      for (const a of actions) d.history = applyAction(d.history, a, extra);
       ui.error = undefined;
     } catch (e) {
       ui.error = e instanceof Error ? e.message : String(e);
     }
+    ui.lifted = undefined;
+    ui.asking = undefined;
+    ui.moreMoves = false;
+    ui.picks = [];
     rerender();
   };
-  const doomsdayOnStack = s.zones.stack.some((c) => c.name === 'Doomsday');
-  const canResolve = doomsdayOnStack && !s.pileLocked;
-  if (!canResolve) ui.building = false;
-
-  const cardButton = (c: CardInstance, zone: Zone) => h('button', {
-    class: 'card', 'data-id': c.id,
-    onclick: () => openCardSheet(c.name, {
-      extra: app.extra,
-      actions: [
-        ...(zone === 'battlefield' ? [{ label: c.tapped ? 'Untap' : 'Tap', run: () => act({ type: 'tap', id: c.id, tapped: !c.tapped }) }] : []),
-        ...MOVES.filter((m) => m.to !== zone || zone === 'library').map((m) => ({ label: m.label, run: () => act({ type: 'move', id: c.id, to: m.to, at: m.at }) })),
-      ],
-    }),
-  }, c.name);
-
-  const zoneBody = (zone: Zone): HTMLElement => {
-    const cards = s.zones[zone];
-    if (zone === 'library') {
-      if (s.pileLocked) {
-        return h('div', {}, h('p', { class: 'hint' }, `Your pile (you know the order) · ${cards.length} card${cards.length === 1 ? '' : 's'}, top first`),
-          cards.length ? h('ol', { class: 'pile' }, cards.map((c) => h('li', {}, cardButton(c, zone)))) : h('p', { class: 'empty' }, 'Empty.'));
-      }
-      return h('div', {}, h('p', {}, `${cards.length} cards`),
-        cards.length ? h('button', { class: 'small', onclick: () => searchLibrary(s, (c) => cardButton(c, 'library').click()) }, 'Search library') : null);
-    }
-    if (!cards.length) return h('p', { class: 'empty' }, 'Empty.');
-    if (zone === 'battlefield') {
-      return h('ul', { class: 'cards' }, cards.map((c) => h('li', { class: `perm${c.tapped ? ' tapped' : ''}` },
-        cardButton(c, zone),
-        h('button', { class: 'small', onclick: () => act({ type: 'tap', id: c.id, tapped: !c.tapped }) }, c.tapped ? 'Untap' : 'Tap'))));
-    }
-    // The stack reads top first.
-    const shown = zone === 'stack' ? [...cards].reverse() : cards;
-    const list = h('ul', { class: 'cards' }, shown.map((c) => h('li', {}, cardButton(c, zone))));
-    // Doomsday exiles most of the deck: keep that wall of cards out of the way.
-    return cards.length > COLLAPSE_OVER ? h('details', { class: 'zone-more' }, h('summary', {}, `Show all ${cards.length}`), list) : list;
+  /** The one way a card's move is played: tap sheet today, a drag later. */
+  const playMove = (move: Move) => act(move.action);
+  const lift = (id: string) => {
+    if (s.pending || s.outcome) return;
+    ui.lifted = ui.lifted === id ? undefined : id;
+    ui.asking = undefined;
+    ui.moreMoves = false;
+    rerender();
   };
+  const tileFor = (c: CardInstance) => tile(c, { extra, lifted: ui.lifted === c.id, onTap: () => lift(c.id) });
 
-  const counter = (field: 'life' | 'storm', label: string, value: number) => h('div', { class: 'counter', 'data-field': field },
-    h('span', { class: 'counter-label' }, label),
-    h('button', { class: 'small', 'aria-label': `${label} minus one`, onclick: () => act({ type: 'counter', field, delta: -1 }) }, '−'),
-    h('span', { class: 'value' }, String(value)),
-    h('button', { class: 'small', 'aria-label': `${label} plus one`, onclick: () => act({ type: 'counter', field, delta: 1 }) }, '+'));
-
-  const manaChip = (color: ManaColor) => h('div', { class: 'counter mana-chip', 'data-field': `mana-${color}` },
-    h('button', { class: 'small', 'aria-label': `Remove ${color} mana`, disabled: s.mana[color] === 0, onclick: () => act({ type: 'mana', color, delta: -1 }) }, '−'),
-    h('span', { class: `value pip pip-${color.toLowerCase()}` }, `${color} ${s.mana[color]}`),
-    h('button', { class: 'small', 'aria-label': `Add ${color} mana`, onclick: () => act({ type: 'mana', color, delta: 1 }) }, '+'));
-
-  const builderHost = h('section', { class: 'panel' });
-  if (ui.building) {
-    renderPileBuilder(builderHost, s, (ids) => {
-      ui.building = false;
-      ui.picked = [];
-      act({ type: 'lockPile', pile: ids });
-    }, ui.picked);
-    builderHost.append(h('button', { onclick: () => { ui.building = false; rerender(); } }, 'Cancel'));
+  if (ui.checking) {
+    root.append(header(app, d), h('main', { class: 'drill' }, checkView(app, d, ui, rerender, () => { ui.checking = false; rerender(); })));
+    return;
   }
 
+  const banner = coach(s, extra);
+  const coachButton = (b: CoachButton) => h('button', {
+    class: 'primary coach-btn',
+    onclick: () => {
+      if (b.kind === 'check') { ui.checking = true; rerender(); }
+      else if (b.kind === 'startTurn') act({ type: 'startTurn' });
+      else if (b.kind === 'draw') act({ type: 'draw' });
+      else act({ type: 'resolveTop' });
+    },
+  }, b.label);
+
+  const oracleSeen = [...s.zones.hand, ...s.zones.stack, ...s.zones.battlefield].some((c) => c.name === ORACLE);
+  const lib = s.zones.library;
+  const piles = (z: 'graveyard' | 'exile', label: string) => h('button', {
+    class: 'pile-btn', 'data-zone': z,
+    onclick: () => zoneSheet(label, s.zones[z], tileFor),
+  }, `${label} ${s.zones[z].length}`);
+
   root.append(
-    h('header', { class: 'top' },
-      h('button', { class: 'back', onclick: () => app.go('home') }, '← Drills'),
-      h('h1', {}, d.title)),
-    h('main', { class: 'drill' },
-      h('p', { class: 'brief' }, d.brief),
-      h('section', { class: 'panel opponent' },
-        h('h2', {}, 'Opponent'),
-        h('ul', { class: 'interactions' }, s.interaction.map((id) => h('li', {}, h('strong', {}, INTERACTIONS[id].label), ' ', h('span', { class: 'hint' }, INTERACTIONS[id].text)))),
-        s.notes.length ? h('ul', { class: 'notes' }, s.notes.map((n) => h('li', {}, n))) : null),
-      h('section', { class: 'panel counters' },
-        counter('life', 'Life', s.life),
-        counter('storm', 'Storm', s.storm),
-        h('div', { class: 'mana' }, MANA_COLORS.map(manaChip),
-          h('button', { class: 'small', disabled: MANA_COLORS.every((c) => s.mana[c] === 0), onclick: () => act({ type: 'emptyMana' }) }, 'Empty pool'))),
-      h('div', { class: 'toolbar' },
-        h('button', { onclick: () => act({ type: 'draw' }) }, 'Draw'),
-        h('button', { disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui.error = undefined; rerender(); } }, 'Undo'),
-        h('button', { disabled: d.history.past.length === 0, onclick: () => { d.history = resetHistory(d.history); ui.error = undefined; ui.showAnswers = false; rerender(); } }, 'Reset'),
-        h('button', { class: 'primary', disabled: !canResolve || ui.building, onclick: () => { ui.building = true; rerender(); } }, 'Resolve Doomsday')),
+    header(app, d),
+    h('main', { class: 'drill mat' },
+      h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, banner.text)),
       ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null,
-      ui.building ? builderHost : null,
-      h('div', { class: 'zones' }, ZONE_ORDER.map((z) => h('section', { class: `panel zone zone-${z}`, 'data-zone': z },
-        h('h2', {}, ZONE_LABEL[z], z === 'library' ? '' : h('span', { class: 'hint small' }, ` ${s.zones[z].length}`)),
-        zoneBody(z)))),
-      s.pileLocked ? answers(app, d, rerender) : null,
+      oppArea(s),
+      h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
+        s.zones.stack.length ? [...s.zones.stack].reverse().map(tileFor) : h('p', { class: 'empty' }, 'Stack empty')),
+      h('div', { class: 'table-row' },
+        h('section', { class: 'zone', 'data-zone': 'battlefield' }, s.zones.battlefield.map(tileFor)),
+        h('button', {
+          class: 'deck', 'data-zone': 'library', 'aria-label': `Library, ${lib.length} cards`,
+          onclick: () => (s.pileLocked ? zoneSheet('Your pile, top first', lib, tileFor) : searchLibrary(s, (c) => lift(c.id))),
+        },
+        h('span', { class: 'deck-count' }, String(lib.length)),
+        h('span', { class: 'deck-label' }, s.pileLocked ? 'pile' : 'library'),
+        oracleSeen ? h('span', { class: 'devotion' }, `devotion ${devotionToBlue(s, extra)}`) : null),
+      ),
+      h('div', { class: 'piles' }, piles('graveyard', 'Graveyard'), piles('exile', 'Exile')),
+      h('div', { class: 'stats' },
+        h('span', { class: 'counter', 'data-field': 'life' }, 'Life ', h('span', { class: 'value' }, String(s.life))),
+        h('span', { class: 'counter', 'data-field': 'storm' }, 'Storm ', h('span', { class: 'value' }, String(s.storm))),
+        MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)),
+      ),
+      h('section', { class: 'zone hand', 'data-zone': 'hand' },
+        s.zones.hand.length ? s.zones.hand.map(tileFor) : h('p', { class: 'empty' }, 'Hand empty')),
+      h('div', { class: 'bar' },
+        h('button', { class: 'undo', disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); } }, 'Undo'),
+        banner.button ? coachButton(banner.button) : null,
+        moreMenu(s, d, act, () => { d.history = resetHistory(d.history); ui = fresh(d); rerender(); }, () => { ui.checking = true; rerender(); }),
+      ),
+      s.pending ? choiceSheet(s, app, act) : null,
+      ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
     ),
   );
+}
+
+function header(app: App, d: DrillSession): HTMLElement {
+  return h('header', { class: 'top screen-top' },
+    h('button', { class: 'back small', onclick: () => app.go('drills') }, '← Drills'),
+    h('h1', {}, d.title));
+}
+
+function oppArea(s: GameState): HTMLElement {
+  const chips = s.oppHand.length
+    ? s.oppHand.map((i) => h('span', { class: 'opp-chip', title: INTERACTIONS[i].text }, h('strong', {}, INTERACTIONS[i].label), ' ', h('span', { class: 'hint small' }, INTERACTIONS[i].text)))
+    : [h('span', { class: 'opp-chip none' }, h('strong', {}, s.interaction.includes('none') || !s.interaction.length ? INTERACTIONS.none.label : 'Their hand is empty'))];
+  const last = s.log[s.log.length - 1];
+  return h('section', { class: 'opp' }, h('div', { class: 'opp-hand' }, chips), last ? h('p', { class: 'log-line' }, last) : null);
+}
+
+function moreMenu(s: GameState, d: DrillSession, act: (...a: Action[]) => void, reset: () => void, check: () => void): HTMLElement {
+  const step = (field: 'life' | 'storm', label: string) => h('div', { class: 'counter-adjust', 'data-field': field },
+    h('span', {}, label),
+    h('button', { class: 'small', 'aria-label': `${label} minus one`, onclick: () => act({ type: 'counter', field, delta: -1 }) }, '−'),
+    h('button', { class: 'small', 'aria-label': `${label} plus one`, onclick: () => act({ type: 'counter', field, delta: 1 }) }, '+'));
+  return h('details', { class: 'more-menu' },
+    h('summary', {}, 'More'),
+    h('div', { class: 'more-body' },
+      h('p', { class: 'brief' }, d.brief),
+      s.notes.length ? h('ul', { class: 'notes' }, s.notes.map((n) => h('li', {}, n))) : null,
+      h('div', { class: 'row' },
+        h('button', { disabled: !s.pileLocked, onclick: check }, 'Check'),
+        h('button', { onclick: () => act({ type: 'draw' }) }, 'Draw'),
+        h('button', { disabled: d.history.past.length === 0, onclick: reset }, 'Reset')),
+      step('life', 'Life'), step('storm', 'Storm'),
+      h('div', { class: 'row add-mana' }, h('span', {}, 'Add mana'),
+        MANA_COLORS.map((c) => h('button', { class: `small pip-${c.toLowerCase()}`, 'aria-label': `Add ${c} mana`, onclick: () => act({ type: 'mana', color: c, delta: 1 }) }, c)),
+        h('button', { class: 'small', onclick: () => act({ type: 'emptyMana' }) }, 'Empty pool')),
+      s.log.length ? h('details', { class: 'log' }, h('summary', {}, 'What happened'), h('ol', {}, s.log.map((l) => h('li', {}, l)))) : null,
+    ));
+}
+
+/** The lifted card's moves: main moves first, then everything v1 could do with it. */
+function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) => void, playMove: (m: Move) => void, rerender: () => void): HTMLElement | null {
+  const found = findInstance(s, id);
+  if (!found) return null;
+  const { card, zone } = found;
+  const extra = app.extra;
+  const top = s.zones.stack[s.zones.stack.length - 1];
+  const moves: Move[] = zone === 'stack'
+    ? (top?.id === id ? [{ label: 'Resolve', action: { type: 'resolveTop' }, primary: true }] : [])
+    : mainMoves(s, id, extra);
+
+  const asking = ui.asking !== undefined ? moves[ui.asking] : undefined;
+  let body: (HTMLElement | null)[];
+  if (asking) {
+    body = [h('p', { class: 'hint' }, askPrompt(asking)), h('div', { class: 'ask-options' }, askOptions(s, card, asking, app).map(([label, patch]) =>
+      h('button', { onclick: () => playMove({ ...asking, action: { ...asking.action, ...patch } as Action }) }, label)))];
+  } else {
+    body = moves.map((m, i) => h('div', { class: 'move' },
+      h('button', {
+        class: m.primary ? 'primary big' : '',
+        onclick: () => { if (m.needs) { ui.asking = i; rerender(); } else playMove(m); },
+      }, m.label),
+      m.warn ? h('p', { class: 'warn small' }, m.warn) : null));
+    if (!moves.length) body.push(h('p', { class: 'hint' }, zone === 'stack' ? 'Only the top of the stack can resolve.' : 'No game move for this card right now.'));
+    const zoneMoves = card.kind ? [] : [
+      ...(zone === 'battlefield' ? [h('button', { onclick: () => act({ type: 'tap', id, tapped: !card.tapped }) }, card.tapped ? 'Untap' : 'Tap (no mana)')] : []),
+      ...ZONE_MOVES.filter((m) => m.to !== zone || zone === 'library').map((m) => h('button', { onclick: () => act({ type: 'move', id, to: m.to, at: m.at }) }, m.label)),
+    ];
+    body.push(
+      ui.moreMoves
+        ? h('div', { class: 'more-moves' }, zoneMoves)
+        : h('button', { class: 'small', onclick: () => { ui.moreMoves = true; rerender(); } }, 'More moves…'),
+      h('button', { class: 'small', onclick: () => openCardSheet(card.name, { extra }) }, 'Card text'),
+    );
+  }
+  return h('section', { class: 'sheet-inline moves', role: 'dialog', 'aria-label': `${card.name}: moves` },
+    h('div', { class: 'sheet-head' }, h('h2', {}, card.name),
+      h('button', { class: 'icon', 'aria-label': 'Close', onclick: () => { ui.lifted = undefined; ui.asking = undefined; rerender(); } }, '✕')),
+    body);
+}
+
+function askPrompt(m: Move): string {
+  if (m.needs === 'color') return 'Which colour?';
+  if (m.needs === 'exile') return 'Exile which blue card?';
+  return m.action.type === 'cast' ? 'Return which Island?' : 'Sacrifice which land?';
+}
+
+/** The answers a move's `needs` can take, each with the part of the action it fills in. */
+function askOptions(s: GameState, card: CardInstance, m: Move, app: App): [string, Partial<Action>][] {
+  const extra = app.extra;
+  if (m.needs === 'color') return landColors(card.name, extra).filter((c) => c !== 'C').map((c: ManaColor) => [c, { color: c }]);
+  if (m.needs === 'exile') {
+    return s.zones.hand.filter((c) => c.id !== card.id && isBlue(findCard(c.name, extra))).map((c) => [c.name, { exileId: c.id }]);
+  }
+  const lands = s.zones.battlefield.filter((c) => isLand(findCard(c.name, extra)));
+  if (m.action.type === 'cast') return lands.filter((c) => hasSubtype(findCard(c.name, extra), 'Island')).map((c) => [label(c), { returnId: c.id }]);
+  return lands.map((c) => [label(c), { sacId: c.id }]);
+}
+const label = (c: CardInstance) => `${c.name}${c.tapped ? ' (tapped)' : ''}`;
+
+/** A pending choice: it can't be dismissed, only answered (or undone). */
+function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTMLElement {
+  const p = s.pending!;
+  const rerender = () => app.render();
+  if (p.kind === 'pile') {
+    const host = h('div', {});
+    renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra);
+    return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': 'Build your pile' }, host);
+  }
+  if (p.kind === 'yesno') {
+    return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
+      h('p', { class: 'prompt' }, p.prompt),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', onclick: () => act({ type: 'choose', picks: ['yes'] }) }, 'Pay {1}'),
+        h('button', { onclick: () => act({ type: 'choose', picks: ['no'] }) }, "Don't pay")));
+  }
+  const ordered = p.kind === 'order' || p.kind === 'scry';
+  const options = p.options.map((opt) => {
+    const at = ui.picks.indexOf(opt);
+    return h('button', {
+      class: `option${at >= 0 ? ' on' : ''}`, 'data-opt': opt, 'aria-pressed': String(at >= 0),
+      onclick: () => {
+        if (at >= 0) ui.picks.splice(at, 1);
+        else if (opt === 'shuffle') ui.picks = ['shuffle'];
+        else {
+          ui.picks = ui.picks.filter((x) => x !== 'shuffle');
+          if (p.max === 1) ui.picks = [];
+          ui.picks.push(opt);
+        }
+        rerender();
+      },
+    }, ordered && at >= 0 && opt !== 'shuffle' ? h('span', { class: 'order-num' }, String(at + 1)) : null, optionLabel(s, opt));
+  });
+  const n = ui.picks.length;
+  return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
+    h('p', { class: 'prompt' }, p.prompt),
+    h('div', { class: 'options' }, options),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', disabled: n < p.min || n > p.max, onclick: () => act({ type: 'choose', picks: [...ui.picks] }) }, 'Confirm')));
+}
+
+function optionLabel(s: GameState, opt: string): string {
+  if (opt === 'shuffle') return 'Shuffle instead';
+  const found = findInstance(s, opt);
+  if (found) return found.card.name;
+  if (opt in INTERACTIONS) return INTERACTIONS[opt as InteractionId].label;
+  return opt;
+}
+
+/** A zone's cards in a sheet; tapping one lifts it. */
+function zoneSheet(title: string, cards: CardInstance[], tileFor: (c: CardInstance) => HTMLElement): void {
+  let close = () => {};
+  const tiles = cards.map((c) => {
+    const t = tileFor(c);
+    t.addEventListener('click', () => close());
+    return t;
+  });
+  close = openSheet(title, cards.length ? h('div', { class: 'fan' }, tiles) : h('p', { class: 'empty' }, 'Empty.'));
 }
 
 function searchLibrary(s: GameState, open: (c: CardInstance) => void): void {
@@ -142,57 +301,5 @@ function searchLibrary(s: GameState, open: (c: CardInstance) => void): void {
   const list = h('ul', { class: 'search-list' }, names.map((n) => h('li', {}, h('button', {
     onclick: () => { close(); open(groups.get(n)![0]!); },
   }, `${n} ×${groups.get(n)!.length}`))));
-  close = openSheet('Search library', [h('p', { class: 'hint' }, 'Pick a card to move it. Shuffle effects aren\'t simulated.'), list]);
-}
-
-function answers(app: App, d: DrillSession, rerender: () => void): HTMLElement {
-  if (!ui.showAnswers) {
-    return h('section', { class: 'panel' }, h('button', { class: 'primary', onclick: () => { ui.showAnswers = true; rerender(); } }, 'Show answers'));
-  }
-  const { store } = app;
-  const flag = d.kind === 'scenario' ? store.flag(d.key) : undefined;
-  const grade = store.grade(d.key);
-  const wiki = wikiFor(d.tags);
-
-  let body: HTMLElement[];
-  if (d.kind === 'spot') {
-    const host = h('p', {}, 'Spot code ', h('span', { class: 'code' }, d.code ?? ''), ' ');
-    host.append(h('button', { class: 'small', onclick: () => copyText(d.code ?? '', host) }, 'Copy'));
-    body = [h('p', {}, 'No reference answer for random spots. Check it yourself.'), host];
-  } else {
-    body = [
-      flag ? h('div', { class: 'flag-warning', role: 'note' }, h('strong', {}, 'You flagged this answer as wrong.'), flag.note ? ` ${flag.note}` : '') : null,
-      ...d.references.map((r, i) => h('article', { class: 'reference' },
-        h('h3', {}, d.references.length > 1 ? `Answer ${i + 1}` : 'Answer'),
-        h('ol', { class: 'ref-pile' }, r.pile.map((n) => h('li', {}, n))),
-        h('p', {}, r.why),
-        h('ul', { class: 'ref-line' }, r.line.map((l) => h('li', {}, l))))),
-      ...d.hidden.map((x) => h('p', { class: 'needs' }, `Another answer needs ${x.missing.join(', ')} (not in this list).`)),
-      d.references.length === 0 ? h('p', { class: 'empty' }, 'Every reference answer needs cards your list doesn\'t have.') : null,
-    ].filter((x): x is HTMLElement => x !== null);
-  }
-
-  const flagArea: HTMLElement | null = d.kind !== 'scenario' ? null : ui.flagging
-    ? (() => {
-        const note = h('textarea', { class: 'flag-note', rows: 3, 'aria-label': 'What looks wrong?', placeholder: 'What looks wrong? (optional)' }) as HTMLTextAreaElement;
-        note.value = flag?.note ?? '';
-        return h('div', { class: 'flag-form' }, note, h('div', { class: 'row' },
-          h('button', { class: 'primary', onclick: () => { store.setFlag(d.key, note.value.trim()); ui.flagging = false; rerender(); } }, 'Save flag'),
-          h('button', { onclick: () => { ui.flagging = false; rerender(); } }, 'Cancel')));
-      })()
-    : h('div', { class: 'row' },
-        h('button', { onclick: () => { ui.flagging = true; rerender(); } }, flag ? 'Edit flag' : 'Flag as wrong'),
-        flag ? h('button', { onclick: () => { store.clearFlag(d.key); rerender(); } }, 'Clear flag') : null);
-
-  return h('section', { class: 'panel answers' },
-    h('h2', {}, 'Answers'),
-    body,
-    h('p', { class: 'hint small' }, 'Theory: ', h('a', { href: wiki.href, target: '_blank', rel: 'noopener' }, `${wiki.label} on the Doomsday Wiki`)),
-    h('h3', {}, 'How did you do?'),
-    h('div', { class: 'row grades' }, GRADES.map((g) => h('button', {
-      'aria-pressed': String(grade?.grade === g),
-      onclick: () => { store.setGrade(d.key, g); rerender(); },
-    }, GRADE_LABEL[g]))),
-    flagArea,
-  );
+  close = openSheet('Search library', [h('p', { class: 'hint' }, 'Pick a card to move it by hand.'), list]);
 }

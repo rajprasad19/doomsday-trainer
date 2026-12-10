@@ -1,4 +1,6 @@
 import { pileRequirement } from '../actions';
+import { findCard } from '../cards/index';
+import type { CardDef } from '../cards/types';
 import type { CardInstance, GameState } from '../state';
 import { h } from './dom';
 
@@ -6,7 +8,19 @@ import { h } from './dom';
  * Doomsday's choice: pick `pileRequirement` cards from library + graveyard, top first.
  * `picked` holds instance ids and is mutated in place, so the caller keeps the draft across re-renders.
  */
-export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids: string[]) => void, picked: string[] = []): void {
+/** The pool's groups, by the job a card does in a pile. */
+const JOBS: { name: string; has: (tags: readonly string[]) => boolean }[] = [
+  { name: 'Wins', has: (t) => t.includes('wincon') },
+  { name: 'Draw and cycle', has: (t) => t.includes('cantrip') || t.includes('free') },
+  { name: 'Mana', has: (t) => t.includes('mana') },
+];
+
+export function jobOf(name: string, extra: readonly CardDef[] = []): string {
+  const tags = findCard(name, extra)?.tags ?? [];
+  return JOBS.find((j) => j.has(tags))?.name ?? 'Everything else';
+}
+
+export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids: string[]) => void, picked: string[] = [], extra: readonly CardDef[] = []): void {
   const need = pileRequirement(s);
   const pool: CardInstance[] = [...s.zones.library, ...s.zones.graveyard];
   const byId = new Map(pool.map((c) => [c.id, c]));
@@ -21,7 +35,7 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
     const names = [...groups.keys()].sort((a, b) => a.localeCompare(b));
     const full = picked.length >= need;
 
-    const poolButtons = names.map((name) => {
+    const poolButton = (name: string) => {
       const left = groups.get(name)!.filter((c) => !chosen.has(c.id));
       const inGy = left.filter((c) => fromGraveyard.has(c.id)).length;
       return h('li', {}, h('button', {
@@ -33,6 +47,11 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
           if (next) { picked.push(next.id); draw(); }
         },
       }, h('span', {}, name), h('span', { class: 'count' }, ` ×${left.length}`), inGy ? h('span', { class: 'hint small' }, ` (${inGy} in graveyard)`) : null));
+    };
+    const jobs = [...JOBS.map((j) => j.name), 'Everything else'];
+    const poolGroups = jobs.map((job) => {
+      const inJob = names.filter((n) => jobOf(n, extra) === job);
+      return inJob.length ? h('div', { class: 'pool-group' }, h('h4', {}, job), h('ul', { class: 'pool' }, inJob.map(poolButton))) : null;
     });
 
     const move = (i: number, j: number) => { [picked[i], picked[j]] = [picked[j]!, picked[i]!]; draw(); };
@@ -53,7 +72,7 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
       h('div', { class: 'pile-columns' },
         h('div', {}, h('h3', {}, `Pile ${picked.length}/${need}`),
           picked.length ? h('ol', { class: 'pile-slots' }, slots) : h('p', { class: 'empty' }, 'Tap a card name to add it.')),
-        h('div', {}, h('h3', {}, 'Your cards'), h('ul', { class: 'pool' }, poolButtons)),
+        h('div', {}, h('h3', {}, 'Your cards'), poolGroups),
       ),
       h('div', { class: 'row' },
         h('button', { class: 'primary', disabled: picked.length !== need, onclick: () => onLock([...picked]) }, 'Lock in pile')),

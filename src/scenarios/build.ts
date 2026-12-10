@@ -1,6 +1,7 @@
 import { findCard, normalizeName } from '../cards/index';
 import type { CardDef } from '../cards/types';
 import { expandMain, type ParseResult } from '../decklist';
+import { opponentOnStart } from '../engine/opponent';
 import { INTERACTION_IDS } from '../interactions';
 import { hashString, mulberry32, shuffle } from '../rng';
 import { emptyState, MANA_COLORS, type CardInstance, type GameState, type Zone } from '../state';
@@ -59,6 +60,9 @@ export function buildFromTemplate(t: ScenarioTemplate, deck: ParseResult, seed?:
     if (refMissing.length) hidden.push({ ref, missing: refMissing });
     else references.push(ref);
   }
+  s.oppHand = s.interaction.filter((i) => i !== 'none');
+  s.seed = seed ?? hashString(t.id);
+  opponentOnStart(s);
   return { ok: true, state: s, references, hidden };
 }
 

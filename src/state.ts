@@ -6,7 +6,30 @@ export type Step = 'main' | 'oppEnd';
 export type ManaPool = Record<ManaColor, number>;
 export type InteractionId = 'force' | 'daze' | 'removal' | 'stifle' | 'surgical' | 'mindbreak' | 'counterspell' | 'discard' | 'none';
 
-export interface CardInstance { id: string; name: string; tapped: boolean }
+export interface CardInstance {
+  id: string;
+  name: string;
+  tapped: boolean;
+  /** Absent for a real card; triggers and opponent spells live on the stack only. */
+  kind?: 'trigger' | 'opponent';
+  /** Trigger: id of the card it came from. */
+  source?: string;
+  /** Id of the stack item or permanent this targets. */
+  target?: string;
+  /** Cast with Cavern of Souls mana. */
+  uncounterable?: boolean;
+  /** Trigger or ability: the script it resolves with (see scripts.ts). */
+  script?: string;
+  /** Cast with flashback: exiled instead of going to the graveyard. */
+  flashback?: boolean;
+}
+
+export type PendingKind = 'pick' | 'order' | 'scry' | 'color' | 'name' | 'yesno' | 'pile';
+/** A decision the player must make before anything else happens. */
+export interface Pending { kind: PendingKind; prompt: string; options: string[]; min: number; max: number }
+/** Where a resolving script has paused. */
+export interface Resolving { itemId: string; script: string; pc: number; vars: Record<string, string | number | string[]> }
+export interface Outcome { result: 'won' | 'lost'; reason: string }
 
 export interface GameState {
   /** library[0] is the top card; the last card on the stack is the top of the stack. */
@@ -18,6 +41,15 @@ export interface GameState {
   interaction: InteractionId[];
   notes: string[];
   pileLocked: boolean;
+  pending?: Pending;
+  resolving?: Resolving;
+  /** The opponent's interaction, held as cards; each is used once. */
+  oppHand: InteractionId[];
+  outcome?: Outcome;
+  /** Seed for shuffles and random orders; advanced by nextRandom. */
+  seed: number;
+  /** What happened, newest last (opponent responses, by-hand reminders). */
+  log: string[];
 }
 
 export const ZONES: Zone[] = ['stack', 'battlefield', 'hand', 'graveyard', 'exile', 'library'];
@@ -32,6 +64,7 @@ export function emptyState(): GameState {
     zones: { hand: [], battlefield: [], graveyard: [], library: [], exile: [], stack: [] },
     life: 20, storm: 0, mana: emptyMana(), step: 'main',
     interaction: [], notes: [], pileLocked: false,
+    oppHand: [], seed: 1, log: [],
   };
 }
 

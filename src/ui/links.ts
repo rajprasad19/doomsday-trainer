@@ -10,7 +10,7 @@ export const WIKI_LINKS = [
   { label: 'Decklist compendium', href: `${WIKI}/appendices/decklists` },
 ];
 
-const INTERACTION_TAGS = ['daze', 'force of will', 'stifle', 'surgical', 'mindbreak trap', 'removal', 'perfect pile', 'shuffle', 'spell count'];
+export const INTERACTION_TAGS = ['daze', 'force of will', 'stifle', 'surgical', 'mindbreak trap', 'removal', 'perfect pile', 'shuffle', 'spell count'];
 
 /** The wiki chapter that covers a drill's idea. */
 export function wikiFor(tags: readonly string[]): { label: string; href: string } {

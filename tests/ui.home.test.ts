@@ -34,16 +34,68 @@ describe('h()', () => {
 });
 
 describe('home', () => {
-  test('renders 12 scenario rows with the default list', () => {
+  test('home shows the next ungraded drill and progress', () => {
+    store.setGrade('s01', 'got');
     boot(root, store);
-    expect($$('.scenario-row')).toHaveLength(12);
+    expect($('.next-drill').textContent).toContain('Oracle already in hand');
+    expect(root.textContent).toContain('1 of 12 done');
     expect(root.textContent).toContain('Turbo Meandeck');
+    expect(root.textContent).toContain('How a drill works');
+  });
+
+  test('with every drill graded, the next drill is the first one marked missed', () => {
+    for (const t of STARTER_SCENARIOS) store.setGrade(t.id, 'got');
+    store.setGrade('s04', 'missed');
+    boot(root, store);
+    expect($('.next-drill').textContent).toContain('Low on life');
+    expect(root.textContent).toContain('12 of 12 done');
+  });
+
+  test('Start opens that drill', () => {
+    boot(root, store);
+    button('Start', $('.next-drill')).click();
+    expect(window.location.hash).toBe('#drill');
+    expect(root.textContent).toContain('End step, untap and draw');
+  });
+
+  test('Change goes to the lists screen', () => {
+    boot(root, store);
+    button('Change').click();
+    expect(window.location.hash).toBe('#lists');
+  });
+
+  test('old #home and #lists hashes still route', () => {
+    window.location.hash = '#lists';
+    boot(root, store);
+    expect(root.querySelector('[data-list="default"]')).not.toBeNull();
+    ({ root, store } = freshDom());
+    window.location.hash = '#home';
+    boot(root, store);
+    expect(root.querySelector('.next-drill')).not.toBeNull();
+  });
+});
+
+describe('all drills', () => {
+  function openDrills() {
+    boot(root, store);
+    button('All drills').click();
+    expect(window.location.hash).toBe('#drills');
+  }
+
+  test('All drills groups by what they teach', () => {
+    openDrills();
+    expect($$('.drill-group h2').map((e) => e.textContent)).toEqual(['Basics', 'Brainstorm', 'Mana and life', 'Against interaction']);
+    expect($$('.scenario-row')).toHaveLength(12);
+    const group = (name: string) => $$('.drill-group').find((g) => g.querySelector('h2')!.textContent === name)!;
+    expect(all(group('Basics'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s01', 's02']);
+    expect(all(group('Mana and life'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s04', 's05', 's06']);
+    expect(all(group('Against interaction'), '.scenario-row')).toHaveLength(6);
   });
 
   test('scenario needing a card the active list lacks shows unavailable', () => {
     store.saveList({ id: 'nopetal', name: 'No Petals', text: '4 Doomsday\n4 Ponder\n4 Consider\n48 Underground Sea', customCards: [] });
     store.setActiveList('nopetal');
-    boot(root, store);
+    openDrills();
     const s04 = $('[data-scenario="s04"]');
     expect(s04.textContent).toContain('Needs');
     expect(s04.textContent).toContain('Lotus Petal');
@@ -52,7 +104,8 @@ describe('home', () => {
   test('Missed filter shows only missed grades', () => {
     store.setGrade('s02', 'missed');
     store.setGrade('s03', 'got');
-    boot(root, store);
+    openDrills();
+    expect($('[data-scenario="s03"]').textContent).toContain('Got it');
     button('Missed').click();
     expect($$('.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s02']);
     button('All').click();
@@ -61,30 +114,23 @@ describe('home', () => {
 
   test('Flagged filter and flag marker', () => {
     store.setFlag('s05', 'hmm');
-    boot(root, store);
+    openDrills();
     expect($('[data-scenario="s05"]').textContent).toContain('Flagged');
     button('Flagged').click();
     expect($$('.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s05']);
   });
 
   test('opening a scenario goes to the drill screen', () => {
-    boot(root, store);
+    openDrills();
     ($('[data-scenario="s01"] .open') as HTMLButtonElement).click();
     expect(window.location.hash).toBe('#drill');
     expect(root.textContent).toContain('End step, untap and draw');
   });
 
-  test('dealing a random spot goes to the drill screen', () => {
-    boot(root, store);
-    button('Deal a random spot').click();
-    expect(window.location.hash).toBe('#drill');
-    expect(root.textContent).toMatch(/Random spot/);
-  });
-
   test('imported scenario appears in the list and Copy as JSON returns valid text', async () => {
-    boot(root, store);
+    openDrills();
     const json = JSON.stringify({ ...STARTER_SCENARIOS[0], id: 'mine1', title: 'My own spot' });
-    type($('textarea.import'), json);
+    type($('.more textarea.import'), json);
     button('Import').click();
     expect($('[data-scenario="mine1"]').textContent).toContain('My own spot');
     ($('[data-scenario="mine1"] .copy-json') as HTMLButtonElement).click();
@@ -94,17 +140,34 @@ describe('home', () => {
   });
 
   test('import shows readable errors', () => {
-    boot(root, store);
+    openDrills();
     type($('textarea.import'), '{"id": "x"}');
     button('Import').click();
     expect($('.import-errors').textContent).toContain('title: must be text');
+  });
+
+  test('Home goes back', () => {
+    openDrills();
+    button('Home').click();
+    expect(root.querySelector('.next-drill')).not.toBeNull();
+  });
+});
+
+describe('random spot', () => {
+  test('dealing a random spot goes to the drill screen', () => {
+    boot(root, store);
+    button('Random spot').click();
+    expect(window.location.hash).toBe('#spot');
+    button('Deal a random spot').click();
+    expect(window.location.hash).toBe('#drill');
+    expect(root.textContent).toMatch(/Random spot/);
   });
 });
 
 describe('lists screen', () => {
   test('unknown card shows a suggestion and accepting it re-parses clean', () => {
     boot(root, store);
-    button('Manage lists').click();
+    button('Change').click();
     expect(window.location.hash).toBe('#lists');
     button('New list').click();
     type($('textarea.list-text'), '4 Doomsday\n2 Thasas Orcle\n54 Island');
@@ -116,7 +179,7 @@ describe('lists screen', () => {
 
   test('saving a new list makes it the active list', () => {
     boot(root, store);
-    button('Manage lists').click();
+    button('Change').click();
     button('New list').click();
     type($('input.list-name'), 'Test list');
     type($('textarea.list-text'), '4 Doomsday\n56 Underground Sea');
@@ -127,7 +190,7 @@ describe('lists screen', () => {
 
   test('unknown card text can be added and is saved with the list', () => {
     boot(root, store);
-    button('Manage lists').click();
+    button('Change').click();
     button('New list').click();
     type($('input.list-name'), 'Brew');
     type($('textarea.list-text'), '4 Doomsday\n4 Mystery Card\n52 Underground Sea');
@@ -141,7 +204,7 @@ describe('lists screen', () => {
 
   test('parse errors show their line numbers', () => {
     boot(root, store);
-    button('Manage lists').click();
+    button('Change').click();
     button('New list').click();
     type($('textarea.list-text'), '4 Doomsday\nfour ponder');
     expect($('.parse-errors').textContent).toContain('Line 2');
@@ -149,7 +212,7 @@ describe('lists screen', () => {
 
   test('default list is read-only and can be duplicated', () => {
     boot(root, store);
-    button('Manage lists').click();
+    button('Change').click();
     const row = $('[data-list="default"]');
     expect([...row.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Delete');
     button('Duplicate to edit', row).click();
@@ -159,10 +222,17 @@ describe('lists screen', () => {
   test('removing a list asks in the page first', () => {
     store.saveList({ id: 'x', name: 'Throwaway', text: '4 Doomsday', customCards: [] });
     boot(root, store);
-    button('Manage lists').click();
+    button('Change').click();
     button('Delete', $('[data-list="x"]')).click();
     expect(store.lists().some((l) => l.id === 'x')).toBe(true);
     button('Yes, delete').click();
     expect(store.lists().some((l) => l.id === 'x')).toBe(false);
   });
+});
+
+test("the footer carries Wizards' Fan Content Policy notice", () => {
+  ({ root, store } = freshDom());
+  boot(root, store);
+  expect($('.foot').textContent).toContain(
+    'Doomsday Trainer is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.');
 });
