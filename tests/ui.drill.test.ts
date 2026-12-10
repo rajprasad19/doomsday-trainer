@@ -7,29 +7,34 @@ import { all, buttonIn, freshDom, one } from './dom';
 let root: HTMLElement;
 let store: Store;
 
+const ORACLE = "Thassa's Oracle";
 const $ = (sel: string) => one(root, sel);
 const $$ = (sel: string) => all(root, sel);
 const button = (text: string) => buttonIn(root, text);
-const sheetButton = (text: string) => buttonIn(one(document.body, '.sheet'), text);
+const banner = () => $('.banner').textContent ?? '';
 const life = () => $('.counter[data-field="life"] .value').textContent;
-const libraryText = () => $('[data-zone="library"]').textContent ?? '';
+const names = (zone: string) => $$(`[data-zone="${zone}"] .tile`).map((t) => t.dataset.name);
+const tapTile = (zone: string, name: string) => {
+  const t = $$(`[data-zone="${zone}"] .tile`).find((x) => x.dataset.name === name);
+  if (!t) throw new Error(`no ${name} in ${zone}: ${names(zone).join(', ')}`);
+  t.click();
+};
+const move = (label: string) => buttonIn($('.moves'), label).click();
+const confirm = () => buttonIn($('.choice'), 'Confirm').click();
+const option = (label: string) => buttonIn($('.choice'), label).click();
 
-const S01_PILE = ['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm'];
+const S01_PILE = ['Consider', 'Street Wraith', ORACLE, 'Force of Will', 'Brainstorm'];
 
 function openScenario(id: string) {
   boot(root, store);
   button('All drills').click();
   ($(`[data-scenario="${id}"] .open`) as HTMLButtonElement).click();
 }
-
-function addToPile(name: string) {
-  ($(`.pool button[data-name="${name}"]`) as HTMLButtonElement).click();
-}
-
-function lockS01() {
-  openScenario('s01');
+const addToPile = (name: string) => ($(`.pool button[data-name="${name}"]`) as HTMLButtonElement).click();
+function lock(id: string, pile: string[]) {
+  openScenario(id);
   button('Resolve Doomsday').click();
-  S01_PILE.forEach(addToPile);
+  pile.forEach(addToPile);
   button('Lock in pile').click();
 }
 
@@ -37,37 +42,166 @@ beforeEach(() => {
   ({ root, store } = freshDom());
 });
 
-describe('drill screen', () => {
-  test('shows the scenario, its interaction and the zones', () => {
+describe('playmat', () => {
+  test('shows the scenario, the opponent and the zones', () => {
     openScenario('s01');
     expect($('h1').textContent).toBe('End step, untap and draw');
-    expect(root.textContent).toContain('No interaction');
+    expect($('.opp').textContent).toContain('No interaction');
     for (const z of ['stack', 'battlefield', 'hand', 'graveyard', 'exile', 'library']) expect($$(`[data-zone="${z}"]`)).toHaveLength(1);
-    expect(libraryText()).toContain('55 cards');
+    expect($('.deck .deck-count').textContent).toBe('55');
     expect(life()).toBe('20');
+    expect(names('stack')).toEqual(['Doomsday']);
+    expect($$('[data-zone="battlefield"] .tile.tapped')).toHaveLength(1);
+    expect($('[data-zone="battlefield"] .tile.tapped').getAttribute('aria-label')).toBe('Underground Sea, tapped');
   });
 
-  test('Resolve Doomsday disabled until Doomsday is on the stack', () => {
-    boot(root, store);
-    button('Random spot').click();
-    button('Deal a random spot').click();
-    expect(button('Resolve Doomsday').disabled).toBe(true);
-    const doomsday = $$('[data-zone="hand"] .card').find((c) => c.textContent?.includes('Doomsday'))!;
-    doomsday.click();
-    sheetButton('To stack').click();
-    expect($$('[data-zone="stack"] .card').map((c) => c.textContent)).toContain('Doomsday');
-    expect(button('Resolve Doomsday').disabled).toBe(false);
-  });
-
-  test('counters change life, and battlefield cards tap and untap', () => {
+  test('banner tells you to resolve Doomsday, then to start your turn', () => {
     openScenario('s01');
-    ($('.counter[data-field="life"] button[aria-label="Life minus one"]') as HTMLButtonElement).click();
+    expect(banner()).toBe("Goal: win with Thassa's Oracle. Resolve Doomsday and build your pile.");
+    button('Resolve Doomsday').click();
+    expect($('.choice').textContent).toContain('Build your pile');
+    expect($$('.pool-group h4').map((e) => e.textContent)).toEqual(['Wins', 'Draw and cycle', 'Mana', 'Everything else']);
+    S01_PILE.forEach(addToPile);
+    button('Lock in pile').click();
+    expect(life()).toBe('10');
+    expect(banner()).toBe('Start your turn: untap, then draw.');
+    expect($('.deck .deck-count').textContent).toBe('5');
+    expect($('[data-zone="graveyard"]').textContent).toBe('Graveyard 1');
+  });
+
+  test('pile builder adds, reorders, removes; Lock enabled only at the required count', () => {
+    openScenario('s01');
+    button('Resolve Doomsday').click();
+    const lockBtn = () => button('Lock in pile');
+    expect(lockBtn().disabled).toBe(true);
+    addToPile('Brainstorm');
+    addToPile('Consider');
+    expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Brainstorm', 'Consider']);
+    ($$('.pile-slots li')[1]!.querySelector('button[aria-label="Move up"]') as HTMLButtonElement).click();
+    expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Consider', 'Brainstorm']);
+    ($$('.pile-slots li')[1]!.querySelector('button[aria-label="Remove"]') as HTMLButtonElement).click();
+    expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Consider']);
+    ['Street Wraith', ORACLE, 'Force of Will'].forEach(addToPile);
+    expect(lockBtn().disabled).toBe(true);
+    addToPile('Brainstorm');
+    expect(lockBtn().disabled).toBe(false);
+    expect(($('.pool button[data-name="Ponder"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('a name runs out once every copy is in the pile', () => {
+    openScenario('s01');
+    button('Resolve Doomsday').click();
+    addToPile('Consider');
+    expect(($('.pool button[data-name="Consider"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('tapping a hand card shows its main move first', () => {
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    expect(names('hand')).toEqual(['Consider']);
+    tapTile('hand', 'Consider');
+    expect($('[data-zone="hand"] .tile').classList.contains('lifted')).toBe(true);
+    expect(($('.moves button.primary') as HTMLButtonElement).textContent).toBe('Cast ({U})');
+    button('More moves…').click();
+    expect($('.moves').textContent).toContain('To graveyard');
+  });
+
+  test('casting Consider asks the surveil choice; confirming draws', () => {
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    tapTile('hand', 'Consider');
+    move('Cast ({U})');
+    expect(names('stack')).toEqual(['Consider']);
+    expect(banner()).toBe('Resolve Consider.');
+    button('Resolve').click();
+    expect($('.choice .prompt').textContent).toContain('Street Wraith is on top');
+    confirm();
+    expect(names('hand')).toEqual(['Street Wraith']);
+    expect($('.deck .deck-count').textContent).toBe('3');
+  });
+
+  test('drill 1 can be won by tapping only', () => {
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    tapTile('hand', 'Consider');
+    move('Cast ({U})');
+    button('Resolve').click();
+    confirm();
+    tapTile('hand', 'Street Wraith');
+    move('Cycle (2 life)');
+    button('Resolve').click();
+    tapTile('hand', ORACLE);
+    move('Cast ({U}{U})');
+    button('Resolve').click();
+    expect(names('stack')).toEqual([`${ORACLE} trigger`]);
+    expect($('.deck .devotion').textContent).toBe('devotion 2');
+    button('Resolve').click();
+    expect(banner()).toBe('You won.');
+    button('Check').click();
+    expect($('.check h2').textContent).toBe('You won');
+    expect(all($$('.check .reference')[0]!, '.ref-row.match')).toHaveLength(5);
+    expect($('.check a').getAttribute('href')).toContain('ddft.wiki');
+  });
+
+  test('opponent Force appears on the stack in the Force drill, and your Daze answers it', () => {
+    lock('s08', ['Street Wraith', 'Edge of Autumn', ORACLE, 'Brainstorm', 'Ponder']);
+    expect($('.opp').textContent).toContain('Force of Will');
+    button('Start my turn').click();
+    tapTile('hand', 'Street Wraith');
+    move('Cycle (2 life)');
+    button('Resolve').click();
+    tapTile('hand', 'Edge of Autumn');
+    move('Cycle (sacrifice a land)');
+    move('Underground Sea');
+    button('Resolve').click();
+    tapTile('hand', ORACLE);
+    move('Cast ({U}{U})');
+    expect($('[data-zone="stack"] .tile.opp-item').dataset.name).toBe('Force of Will');
+    expect(banner()).toBe(`Opponent casts Force of Will on ${ORACLE}. Respond, or Resolve.`);
+    tapTile('hand', 'Daze');
+    move('Cast free (return an Island)');
+    move('Island (tapped)');
+    expect(names('stack')).toEqual(['Daze', 'Force of Will', ORACLE]);
+    button('Resolve').click();
+    expect(names('stack')).toEqual([ORACLE]);
+    button('Resolve').click();
+    button('Resolve').click();
+    expect(banner()).toBe('You won.');
+  });
+
+  test('a pending choice blocks other taps but Undo works', () => {
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    tapTile('hand', 'Consider');
+    move('Cast ({U})');
+    button('Resolve').click();
+    expect($$('.choice')).toHaveLength(1);
+    tapTile('battlefield', 'Island');
+    expect($$('.moves')).toHaveLength(0);
+    button('Undo').click();
+    expect($$('.choice')).toHaveLength(0);
+    expect(names('stack')).toEqual(['Consider']);
+  });
+
+  test('Undo after lock returns to the pile choice; Reset returns to the start', () => {
+    lock('s01', S01_PILE);
+    button('Undo').click();
+    expect(life()).toBe('20');
+    expect($('.choice').textContent).toContain('Build your pile');
+    button('Undo').click();
+    expect($$('.choice')).toHaveLength(0);
+    expect(button('Resolve Doomsday')).toBeTruthy();
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    button('Reset').click();
+    expect(life()).toBe('20');
+    expect(names('stack')).toEqual(['Doomsday']);
+  });
+
+  test('More adjusts life by hand', () => {
+    openScenario('s01');
+    ($('.more-menu button[aria-label="Life minus one"]') as HTMLButtonElement).click();
     expect(life()).toBe('19');
-    const island = $$('[data-zone="battlefield"] .perm').find((p) => p.textContent?.includes('Island'))!;
-    buttonIn(island, 'Tap').click();
-    const islandAfter = $$('[data-zone="battlefield"] .perm').find((p) => p.textContent?.includes('Island'))!;
-    expect(islandAfter.classList.contains('tapped')).toBe(true);
-    buttonIn(islandAfter, 'Untap');
   });
 
   test('acting inside a drill keeps the scroll position; changing screens scrolls to the top', () => {
@@ -76,96 +210,45 @@ describe('drill screen', () => {
     openScenario('s01');
     const afterOpen = scrolls;
     expect(afterOpen).toBeGreaterThan(0);
-    ($('.counter[data-field="life"] button[aria-label="Life minus one"]') as HTMLButtonElement).click();
+    ($('.more-menu button[aria-label="Life minus one"]') as HTMLButtonElement).click();
     button('Resolve Doomsday').click();
     expect(scrolls).toBe(afterOpen);
     button('← Drills').click();
     expect(scrolls).toBe(afterOpen + 1);
   });
 
-  test('pile builder adds, reorders, removes; Lock enabled only at the required count', () => {
-    openScenario('s01');
-    button('Resolve Doomsday').click();
-    const lock = () => button('Lock in pile');
-    expect(lock().disabled).toBe(true);
-    addToPile('Brainstorm');
-    addToPile('Consider');
-    expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Brainstorm', 'Consider']);
-    ($$('.pile-slots li')[1]!.querySelector('button[aria-label="Move up"]') as HTMLButtonElement).click();
-    expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Consider', 'Brainstorm']);
-    ($$('.pile-slots li')[1]!.querySelector('button[aria-label="Remove"]') as HTMLButtonElement).click();
-    expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Consider']);
-    ['Street Wraith', "Thassa's Oracle", 'Force of Will'].forEach(addToPile);
-    expect(lock().disabled).toBe(true);
-    addToPile('Brainstorm');
-    expect(lock().disabled).toBe(false);
-    // A sixth card can't be added.
-    expect(($(`.pool button[data-name="Ponder"]`) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  test('a name runs out once every copy is in the pile', () => {
-    openScenario('s01');
-    button('Resolve Doomsday').click();
-    // Turbo Meandeck plays 1 Consider and s01 uses none of it.
-    addToPile('Consider');
-    expect(($(`.pool button[data-name="Consider"]`) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  test('locking moves pile to library and halves life on screen', () => {
-    lockS01();
-    expect(life()).toBe('10');
-    expect($$('[data-zone="library"] .pile li .card').map((c) => c.textContent)).toEqual(S01_PILE);
-    expect(libraryText()).toContain('Your pile (you know the order)');
-    expect($$('[data-zone="graveyard"] .card').map((c) => c.textContent)).toEqual(['Doomsday']);
-    expect(button('Resolve Doomsday').disabled).toBe(true);
-  });
-
-  test('Draw takes the top of the pile', () => {
-    lockS01();
-    button('Draw').click();
-    expect($$('[data-zone="hand"] .card').map((c) => c.textContent)).toEqual(['Consider']);
-  });
-
-  test('Undo after lock restores the pre-lock view', () => {
-    lockS01();
-    button('Undo').click();
-    expect(life()).toBe('20');
-    expect(libraryText()).toContain('55 cards');
+  test('Resolve Doomsday appears only once Doomsday is on the stack', () => {
+    boot(root, store);
+    button('Random spot').click();
+    button('Deal a random spot').click();
+    expect(() => button('Resolve Doomsday')).toThrow();
+    tapTile('hand', 'Doomsday');
+    button('More moves…').click();
+    move('To stack');
+    expect(names('stack')).toContain('Doomsday');
     expect(button('Resolve Doomsday').disabled).toBe(false);
   });
+});
 
-  test('Reset returns to the start', () => {
-    lockS01();
-    button('Draw').click();
-    button('Reset').click();
-    expect(life()).toBe('20');
-    expect($$('[data-zone="stack"] .card').map((c) => c.textContent)).toEqual(['Doomsday']);
-  });
-
-  test('answers hidden until lock, then shown', () => {
+describe('check', () => {
+  test('Check is only offered once the pile is locked', () => {
     openScenario('s01');
-    expect($$('.answers')).toHaveLength(0);
-    expect(() => button('Show answers')).toThrow();
-    button('Resolve Doomsday').click();
-    S01_PILE.forEach(addToPile);
-    button('Lock in pile').click();
-    button('Show answers').click();
-    expect($$('.answers .reference')).toHaveLength(2);
-    expect($('.answers').textContent).toContain('Street Wraith');
-    expect($('.answers a').getAttribute('href')).toContain('ddft.wiki');
+    expect(button('Check').disabled).toBe(true);
+    expect($$('.check')).toHaveLength(0);
   });
 
   test('grade saved to store', () => {
-    lockS01();
-    button('Show answers').click();
+    lock('s01', S01_PILE);
+    button('Check').click();
     button('Got it').click();
     expect(store.grade('s01')?.grade).toBe('got');
     expect(button('Got it').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Next drill →')).toBeTruthy();
   });
 
-  test('flag shows warning on answers and marker on home', () => {
-    lockS01();
-    button('Show answers').click();
+  test('flag shows warning on answers and marker on the drills list', () => {
+    lock('s01', S01_PILE);
+    button('Check').click();
     button('Flag as wrong').click();
     (root.querySelector('textarea.flag-note') as HTMLTextAreaElement).value = 'Step 3 should be Ponder';
     button('Save flag').click();
@@ -184,15 +267,15 @@ describe('drill screen', () => {
     button('Random spot').click();
     button('Deal a random spot').click();
     const code = $('h1').textContent!.replace('Random spot ', '');
-    const doomsday = $$('[data-zone="hand"] .card').find((c) => c.textContent?.includes('Doomsday'))!;
-    doomsday.click();
-    sheetButton('To stack').click();
+    tapTile('hand', 'Doomsday');
+    button('More moves…').click();
+    move('To stack');
     button('Resolve Doomsday').click();
     const need = Number($('.pile-builder').dataset.need);
     for (let i = 0; i < need; i++) ($$('.pool button:not(:disabled)')[0] as HTMLButtonElement).click();
     button('Lock in pile').click();
-    button('Show answers').click();
-    expect($('.answers').textContent).toContain('No reference answer for random spots. Check it yourself.');
-    expect($('.answers .code').textContent).toBe(code);
+    button('Check').click();
+    expect($('.check').textContent).toContain('No reference answer for random spots. Check it yourself.');
+    expect($('.check .code').textContent).toBe(code);
   });
 });
