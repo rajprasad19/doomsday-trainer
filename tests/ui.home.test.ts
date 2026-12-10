@@ -236,3 +236,9 @@ test("the footer carries Wizards' Fan Content Policy notice", () => {
   expect($('.foot').textContent).toContain(
     'Doomsday Trainer is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.');
 });
+
+test('the footer credits Scryfall for the card images', () => {
+  ({ root, store } = freshDom());
+  boot(root, store);
+  expect($('.foot').textContent).toContain('Card images and art from Scryfall.');
+});

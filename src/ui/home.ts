@@ -64,6 +64,6 @@ export function footer(): HTMLElement {
     h('p', {}, 'Learn the ideas behind the piles on the Doomsday Wiki: ',
       WIKI_LINKS.map((l, i) => [i ? ' · ' : '', h('a', { href: l.href, target: '_blank', rel: 'noopener' }, l.label)])),
     h('p', { class: 'small' }, 'Drills and explanations here are original. Card text is hand-checked against Oracle wording and may lag new errata.'),
-    h('p', { class: 'small' }, 'Doomsday Trainer is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.'),
+    h('p', { class: 'small' }, 'Card images and art from Scryfall. Doomsday Trainer is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.'),
   );
 }

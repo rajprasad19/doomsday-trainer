@@ -1,0 +1,22 @@
+{
+  "object": "card",
+  "name": "Front Face // Back Face",
+  "card_faces": [
+    {
+      "name": "Front Face",
+      "artist": "Front Artist",
+      "image_uris": {
+        "normal": "https://cards.scryfall.io/normal/front/c/d/dfc.jpg?1",
+        "art_crop": "https://cards.scryfall.io/art_crop/front/c/d/dfc.jpg?1"
+      }
+    },
+    {
+      "name": "Back Face",
+      "artist": "Back Artist",
+      "image_uris": {
+        "normal": "https://cards.scryfall.io/normal/back/c/d/dfc.jpg?1",
+        "art_crop": "https://cards.scryfall.io/art_crop/back/c/d/dfc.jpg?1"
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { artFor } from '../cards/art';
 import { findCard } from '../cards/index';
 import type { CardDef } from '../cards/types';
 import { h, openSheet } from './dom';
@@ -22,6 +23,14 @@ export interface CardSheetContext {
 export function openCardSheet(name: string, ctx: CardSheetContext): () => void {
   const def = findCard(name, ctx.extra);
   const body: HTMLElement[] = [];
+  const art = artFor(name);
+  if (art) {
+    // The whole card from Scryfall; offline or blocked, the panel is just the text.
+    const credit = h('p', { class: 'card-credit small' }, `Illustrated by ${art.artist}`);
+    const img = h('img', { class: 'card-image', src: art.image, alt: name, loading: 'lazy' });
+    img.addEventListener('error', () => { img.remove(); credit.remove(); });
+    body.push(img, credit);
+  }
   if (def && def.text) {
     body.push(
       h('p', { class: 'card-meta' }, manaCost(def.cost), ' ', typeLine(def), def.pt ? ` · ${def.pt}` : ''),
