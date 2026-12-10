@@ -6,6 +6,8 @@ export interface ReferenceAnswer {
   why: string;
   /** Numbered plays from lock-in to the win. */
   line: string[];
+  /** The same line as engine steps (see tests/lines.ts); a test checks it wins. */
+  play?: string[];
 }
 
 export interface ScenarioTemplate {

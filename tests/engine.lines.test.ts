@@ -1,0 +1,22 @@
+import { expect, test } from 'vitest';
+import { STARTER_SCENARIOS } from '../src/scenarios/starter';
+import { playLine } from './lines';
+
+for (const t of STARTER_SCENARIOS) for (const [i, r] of t.references.entries()) {
+  test(`${t.id} answer ${i + 1} wins against the opponent's rules`, () => {
+    expect(r.play, 'reference answer needs a play line').toBeDefined();
+    expect(playLine(t, r.play!).outcome).toEqual(expect.objectContaining({ result: 'won' }));
+  });
+}
+
+test('a line that declines to pay for their Daze does not win', () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's07')!;
+  const play = t.references[0]!.play!.map((st) => (st === 'choose yes' ? 'choose no' : st));
+  expect(() => playLine(t, play)).toThrow('The stack is empty.');
+});
+
+test('against Force of Will, casting the Oracle without Daze backup gets it countered', () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's08')!;
+  const play = t.references[0]!.play!.filter((st) => st !== 'cast Daze alt');
+  expect(() => playLine(t, play)).toThrow();
+});
