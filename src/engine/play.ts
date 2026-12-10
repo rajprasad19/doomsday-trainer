@@ -87,6 +87,7 @@ export function cast(s: GameState, id: string, o: CastOpts, extra: readonly Card
   const item: CardInstance = { id, name: card.name, tapped: false };
   if (o.targetId) item.target = o.targetId;
   if (uncounterable) item.uncounterable = true;
+  if (o.mode === 'flashback') item.flashback = true;
   s.zones.stack.push(item);
   s.storm += 1;
   opponentOnCast(s, id);
@@ -184,8 +185,25 @@ function cycle(s: GameState, id: string, sacId: string | undefined, extra: reado
 
 /** The script key for a stack item: triggers use "trigger: <what>", cards their name. */
 export function scriptKey(item: CardInstance): string {
-  if (item.kind === 'trigger') return `trigger: ${item.name.slice(item.name.lastIndexOf(': ') + 2)}`;
-  return item.name;
+  if (item.kind !== 'trigger') return item.name;
+  const at = item.name.lastIndexOf(': ');
+  const what = item.name.slice(at + 2);
+  return what === 'enters' ? `enters: ${item.name.slice(0, at)}` : `trigger: ${what}`;
+}
+
+/** Play a land from your hand: it enters (tapped, if its text says so) and its enters trigger resolves at once. */
+export function playLand(s: GameState, id: string, extra: readonly CardDef[] = []): void {
+  const card = s.zones.hand.find((c) => c.id === id);
+  if (!card) throw new Error('That card is not in your hand.');
+  const def = findCard(card.name, extra);
+  if (!isLand(def)) throw new Error('Only lands can be played.');
+  s.zones.hand.splice(s.zones.hand.indexOf(card), 1);
+  s.zones.battlefield.push({ ...card, tapped: /This land enters tapped/.test(def?.text ?? '') });
+  const trigger: CardInstance = { id: `${id}:enters`, name: `${card.name}: enters`, tapped: false, kind: 'trigger', source: id };
+  const key = scriptKey(trigger);
+  if (!scriptFor(key)) return;
+  s.zones.stack.push(trigger);
+  startResolving(s, trigger.id, key);
 }
 
 /** Resolve the top item of the stack. */

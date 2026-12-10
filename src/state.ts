@@ -18,6 +18,8 @@ export interface CardInstance {
   target?: string;
   /** Cast with Cavern of Souls mana. */
   uncounterable?: boolean;
+  /** Cast with flashback: exiled instead of going to the graveyard. */
+  flashback?: boolean;
 }
 
 export type PendingKind = 'pick' | 'order' | 'scry' | 'color' | 'name' | 'yesno' | 'pile';

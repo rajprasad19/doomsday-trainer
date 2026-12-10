@@ -1,5 +1,5 @@
 import type { CardDef, ManaColor } from './cards/types';
-import { activate, cast, resolveTop, type Ability, type CastMode } from './engine/play';
+import { activate, cast, playLand, resolveTop, type Ability, type CastMode } from './engine/play';
 import { applyChoice } from './engine/run';
 import { mulberry32 } from './rng';
 import { findInstance, type GameState, type Zone } from './state';
@@ -18,6 +18,8 @@ export type Action =
   /** mana: tap for `color`; sacMana: Lotus Petal; crack: LED; cycle: from hand; fetch: fetchland. */
   | { type: 'activate'; id: string; ability: Ability; color?: ManaColor; sacId?: string }
   | { type: 'resolveTop' }
+  /** Play a land from hand. */
+  | { type: 'playLand'; id: string }
   /** Answer the pending choice. */
   | { type: 'choose'; picks: string[] }
   /** Doomsday resolving: instance ids from library + graveyard, top card first. */
@@ -120,6 +122,9 @@ function apply(next: GameState, a: Action, extra: readonly CardDef[]): GameState
     }
     case 'resolveTop':
       resolveTop(next, extra);
+      return next;
+    case 'playLand':
+      playLand(next, a.id, extra);
       return next;
     case 'choose':
       applyChoice(next, a.picks);

@@ -1,15 +1,16 @@
 import { drawCards, nextRandom } from '../actions';
 import { findCard } from '../cards/index';
-import { findCard as findDef } from '../cards/index';
-import type { GameState, Pending, Resolving } from '../state';
+import { INTERACTIONS } from '../interactions';
+import type { CardInstance, GameState, InteractionId, Pending, Resolving } from '../state';
 import { scriptFor, type Step } from './scripts';
 
 // Runs a resolving item's script one step at a time, pausing on choices.
 // Every function here mutates the state it is given: call them on the reducer's clone.
+// Card definitions here come from the built-in list only: pasted custom cards have no scripts.
 
 const PERMANENT_TYPES = new Set(['Creature', 'Artifact', 'Enchantment', 'Planeswalker', 'Land']);
 
-/** Start resolving the stack item `itemId` with the script of card `script`. */
+/** Start resolving the stack item `itemId` with the script `script` (a card name or trigger key). */
 export function startResolving(s: GameState, itemId: string, script: string, vars: Resolving['vars'] = {}): void {
   s.resolving = { itemId, script, pc: 0, vars };
   continueResolving(s);
@@ -57,9 +58,34 @@ function finishResolving(s: GameState): void {
   if (i < 0) return;
   const [item] = s.zones.stack.splice(i, 1);
   if (!item || item.kind) return;
-  const def = findCard(item.name);
-  const permanent = def?.types.some((t) => PERMANENT_TYPES.has(t)) ?? false;
-  (permanent ? s.zones.battlefield : s.zones.graveyard).push({ ...item, tapped: false });
+  const card: CardInstance = { id: item.id, name: item.name, tapped: false };
+  if (item.flashback) return void s.zones.exile.push(card);
+  const permanent = findCard(item.name)?.types.some((t) => PERMANENT_TYPES.has(t)) ?? false;
+  (permanent ? s.zones.battlefield : s.zones.graveyard).push(card);
+}
+
+const resolvingItem = (s: GameState) => s.zones.stack.find((c) => c.id === s.resolving?.itemId);
+const landCount = (s: GameState) => s.zones.battlefield.filter((c) => findCard(c.name)?.types.includes('Land')).length;
+const label = (i: InteractionId) => INTERACTIONS[i].label;
+
+/** Library cards a search step may find. */
+function searchable(s: GameState, step: Extract<Step, { op: 'search' }>): string[] {
+  const types = (s.resolving?.vars.types ?? []) as string[];
+  const ok = (name: string) => {
+    const def = findCard(name);
+    if (step.find === 'sorcery') return def?.types.includes('Sorcery') ?? false;
+    if (step.find === 'basicLand') return /\bBasic\b/.test(def?.subtypes ?? '') && (def?.types.includes('Land') ?? false);
+    return types.some((t) => new RegExp(`\\b${t}\\b`).test(def?.subtypes ?? ''));
+  };
+  return s.zones.library.filter((c) => ok(c.name)).map((c) => c.id);
+}
+
+function searchPrompt(s: GameState, step: Extract<Step, { op: 'search' }>): string {
+  if (step.find === 'sorcery') return 'Search your library for a sorcery card to put on top, or find nothing.';
+  if (step.find === 'basicLand') return 'Search your library for a basic land card (it enters tapped), or find nothing.';
+  const types = (s.resolving?.vars.types ?? []) as string[];
+  const a = (t: string) => `${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t}`;
+  return `Search your library for ${types.map(a).join(' or ')} card, or find nothing.`;
 }
 
 /** The choice a step needs right now, or undefined if it can run straight away. */
@@ -81,18 +107,27 @@ function question(s: GameState, step: Step): Pending | undefined {
       if (!options.length) return undefined;
       return { kind: 'order', prompt: `Put the top ${options.length} back in any order (tap them top first), or shuffle.`, options: [...options, 'shuffle'], min: 1, max: options.length };
     }
-    case 'fetchLand': {
-      const types = (s.resolving?.vars.types ?? []) as string[];
-      const options = s.zones.library
-        .filter((c) => types.some((t) => new RegExp(`\\b${t}\\b`).test(findDef(c.name)?.subtypes ?? '')))
-        .map((c) => c.id);
-      if (!options.length) return undefined;
-      return { kind: 'pick', prompt: `Search for ${types.map((t) => `an ${t}`).join(' or ')} card.`.replace(/\ban ([^AEIOU])/g, 'a $1'), options, min: 1, max: 1 };
-    }
     case 'putBack': {
       const n = Math.min(step.n, s.zones.hand.length);
       if (!n) return undefined;
       return { kind: 'order', prompt: `Put ${n} card${n === 1 ? '' : 's'} from your hand on top of your library. The first one you pick goes on top.`, options: s.zones.hand.map((c) => c.id), min: n, max: n };
+    }
+    case 'search': {
+      if (step.maxLands !== undefined && landCount(s) > step.maxLands) return undefined;
+      const options = searchable(s, step);
+      if (!options.length) return undefined;
+      return { kind: 'pick', prompt: searchPrompt(s, step), options, min: 0, max: 1 };
+    }
+    case 'predict': {
+      const pool = [...s.zones.library, ...s.zones.hand, ...s.zones.graveyard].map((c) => c.name);
+      const options = [...new Set(pool)].sort();
+      if (!options.length) return undefined;
+      return { kind: 'name', prompt: 'Name a card. If it is the card you mill, you draw two.', options, min: 1, max: 1 };
+    }
+    case 'discardOpp': {
+      const options = [...new Set(s.oppHand)];
+      if (!options.length) return undefined;
+      return { kind: 'pick', prompt: 'Their hand is revealed. Choose a card for them to discard.', options, min: 1, max: 1 };
     }
     default:
       return undefined;
@@ -104,16 +139,40 @@ function surveilPrompt(s: GameState, ids: string[]): string {
   return `Surveil: ${shown} ${ids.length === 1 ? 'is' : 'are'} on top. Pick any to put in your graveyard, or keep ${ids.length === 1 ? 'it' : 'them'}.`;
 }
 
+/** Run a step that needs no choice (or whose choice had nothing to choose from). */
 function run(s: GameState, step: Step): void {
   switch (step.op) {
     case 'draw': drawCards(s, step.n); return;
     case 'loseLife': s.life -= step.n; return;
-    case 'addMana': for (const c of step.mana) s.mana[c] += 1; return;
-    case 'mill': s.zones.graveyard.push(...s.zones.library.splice(0, step.n)); return;
+    case 'addMana': {
+      const mana = step.threshold && s.zones.graveyard.length >= 7 ? step.threshold : step.mana;
+      for (const c of mana) s.mana[c] += 1;
+      return;
+    }
     case 'note': s.log.push(step.text); return;
-    case 'shuffle': shuffleLibrary(s); return;
+    case 'revealOpp':
+      s.log.push(`Their hand: ${s.oppHand.length ? s.oppHand.map(label).join(', ') : 'nothing'}.`);
+      return;
+    case 'discardOpp': s.log.push('Their hand had nothing to take.'); return;
+    case 'search':
+      // Nothing to find: you still searched, so you still shuffle (unless the search never happened).
+      if (step.maxLands === undefined || landCount(s) <= step.maxLands) shuffleLibrary(s);
+      return;
+    case 'predict': drawCards(s, 1); return; // nothing anywhere to name: the draw still happens
+    case 'counter': counter(s, step.exile ?? false); return;
     default: return; // choice steps with nothing to look at
   }
+}
+
+function counter(s: GameState, exile: boolean): void {
+  const me = resolvingItem(s);
+  if (!me) return;
+  const target = s.zones.stack.find((c) => c.id === me.target && c.id !== me.id);
+  if (!target) return void s.log.push(`${me.name} had no target.`);
+  if (target.uncounterable) return void s.log.push(`${target.name} can't be countered.`);
+  s.zones.stack.splice(s.zones.stack.indexOf(target), 1);
+  if (target.kind === 'opponent' && me.name === 'Daze') s.log.push("They don't pay for Daze.");
+  if (!target.kind) (exile ? s.zones.exile : s.zones.graveyard).push({ id: target.id, name: target.name, tapped: false });
 }
 
 function answer(s: GameState, step: Step, picks: string[]): void {
@@ -141,14 +200,30 @@ function answer(s: GameState, step: Step, picks: string[]): void {
       lib.unshift(...picks.map(take));
       return;
     }
-    case 'fetchLand': {
-      s.zones.battlefield.push({ ...take(picks[0]!), tapped: false });
-      return;
-    }
     case 'putBack': {
       const hand = s.zones.hand;
       const cards = picks.map((id) => hand.splice(hand.findIndex((c) => c.id === id), 1)[0]!);
       lib.unshift(...cards);
+      return;
+    }
+    case 'search': {
+      const found = picks[0] ? take(picks[0]) : undefined;
+      shuffleLibrary(s);
+      if (!found) return;
+      if (step.to === 'top') lib.unshift(found);
+      else s.zones.battlefield.push({ ...found, tapped: step.to === 'battlefieldTapped' });
+      return;
+    }
+    case 'predict': {
+      const milled = lib.shift();
+      if (milled) s.zones.graveyard.push(milled);
+      drawCards(s, milled?.name === picks[0] ? 2 : 1);
+      return;
+    }
+    case 'discardOpp': {
+      const i = s.oppHand.indexOf(picks[0] as InteractionId);
+      s.oppHand.splice(i, 1);
+      s.log.push(`They discard ${label(picks[0] as InteractionId)}.`);
       return;
     }
     default:
