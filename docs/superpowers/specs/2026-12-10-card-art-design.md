@@ -44,12 +44,13 @@ The owner picked tile option 1 (art + name bar, whole card on tap) and approach 
 ## Design
 
 **Fetching (build time, in GitHub Actions).** A script, `scripts/fetch-art.mjs`,
-reads the built-in card names, asks Scryfall for each card (`/cards/named?exact=`,
+reads the built-in card names, asks Scryfall for the cards 75 at a time (`/cards/collection`,
 front face for double-faced cards), downloads its `art_crop`, shrinks it to tile
 size as WebP, and writes `src/cards/art.generated.json`:
 `{ [name]: { art: "data:image/webp;base64,…", artist, image } }`, where `image` is
 the card's `normal` image URL. It follows Scryfall's API rules: a descriptive
-User-Agent and Accept header, and at least 100 ms between requests. A card it can't
+User-Agent and Accept header, 500 ms between card lookups (Scryfall allows 2 a
+second; amended after the first run hit 429s) and 100 ms between image downloads. A card it can't
 fetch is logged and skipped. Both workflows (CI and Pages) run it before the build;
 the downloaded art is cached between runs, keyed on the card list, so Scryfall is
 asked again only when cards change.
