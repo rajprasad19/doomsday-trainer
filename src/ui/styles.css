@@ -123,7 +123,8 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .notes li { color: var(--warn); }
 .mat {
   --felt: #1f2b36; --felt-ink: #e9eef2; --felt-muted: #a9b8c4; --felt-line: #34485a;
-  background: var(--felt); color: var(--felt-ink); border-radius: 14px; padding: 10px; padding-bottom: 76px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.07), transparent 70%), var(--felt);
+  color: var(--felt-ink); border-radius: 14px; padding: 10px; padding-bottom: 76px;
   max-width: 720px; margin: 0 auto; position: relative;
 }
 .mat .empty, .mat .hint { color: var(--felt-muted); }

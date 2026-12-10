@@ -8,6 +8,7 @@ import { createStore, type Store } from '../storage';
 import { clear } from './dom';
 import { renderDrill } from './drill';
 import { renderDrills, resetDrillsState } from './drills';
+import { capture, play } from './flip';
 import { renderHome } from './home';
 import { renderLists, resetListsState } from './lists';
 import { renderSpot, resetSpotState } from './spot';
@@ -71,12 +72,15 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
       const changed = route !== rendered || (route === 'drill' && app.drill !== renderedDrill);
       rendered = route;
       renderedDrill = app.drill;
+      // Cards slide to their new places, but only within one drill.
+      const before = route === 'drill' && !changed ? capture(root) : undefined;
       clear(root);
       if (route === 'lists') renderLists(root, app);
       else if (route === 'drills') renderDrills(root, app);
       else if (route === 'spot') renderSpot(root, app);
       else if (route === 'drill') renderDrill(root, app);
       else renderHome(root, app);
+      if (before) play(root, before);
       if (changed) window.scrollTo?.(0, 0);
     },
     setActiveList(id) {
