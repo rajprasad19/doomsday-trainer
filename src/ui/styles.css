@@ -218,3 +218,5 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .zone-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; }
 .pile-slots { padding: 0; list-style: none; }
 .pile li { display: list-item; }
+.card-image { display: block; width: 100%; max-width: 320px; margin: 0 auto 4px; border-radius: 4.5% / 3.5%; }
+.card-credit { text-align: center; color: var(--muted, #6b6860); margin: 0 0 8px; }
