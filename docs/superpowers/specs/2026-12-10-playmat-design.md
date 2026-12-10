@@ -1,6 +1,6 @@
 # Doomsday Trainer: playmat redesign
 
-Status: draft, waiting on one question (see "Open question").
+Status: for review. The user chose the playmat (2B), tap to play (drag later), guided effects, approach 1 (extend v1) and an opponent that plays itself (B).
 Builds on: `2026-12-09-doomsday-trainer-design.md` (v1). Mockups: https://claude.ai/artifact/Mn29J6ZH17UyNY19ZQRZHG
 
 ## Why
@@ -34,7 +34,7 @@ The user chose the **playmat** direction (2B in the mockups) because **it feels 
 
 - **Dragging cards.** That comes later; this design keeps a seam for it (one `playCard(id, move)` entry point that a drag can call).
 - **Full Magic rules:** priority passing, layers, every trigger, state-based actions beyond win and loss.
-- **An opponent that thinks for itself,** beyond what the open question settles.
+- **An opponent that thinks for itself.** It follows the fixed rules below and nothing else; a switch to play the opponent yourself can come later.
 - **Whole turns from an opening seven (v2)** and **automatic pile checking (v3).** The effect scripts here are built so v3 can reuse them.
 - **Guided effects for every card.** Cards outside the list below resolve by hand: the card goes to the graveyard and the banner shows its text.
 
@@ -162,9 +162,24 @@ The banner gets each drill's goal and the drill's opponent from the template. Th
 - **UI tests (jsdom):** the banner text at each step, a card's main move, a pending choice, Undo in the middle of a resolution, and Next drill.
 - **Smoke test:** play drill 1 by tapping, at 390 and 360px.
 
-## Open question (yours)
+## Opponent (plays itself)
 
-**When the drill says the opponent has, say, Stifle, who decides when they use it?** This changes the engine and every interaction drill.
+The user chose an opponent that plays itself, ruthlessly, by fixed rules, so each drill tests your pile honestly instead of trusting you to test yourself.
+
+- **Their hand.** The drill's interactions are the cards in the opponent's hand, shown face up in the opponent strip. "No interaction" means an empty hand. Each card is used once. Duress and Thoughtseize take one, and it can't be used after that.
+- **Responses.** A response goes on the stack as an opponent spell, and the banner announces it: "Opponent casts Force of Will on Thassa's Oracle. Respond, or Resolve." You can counter it with your own Force of Will, Daze or Pact of Negation, or let it resolve. Undo rewinds to before your spell, so you can try another line.
+- **The rules,** each firing at the first moment it applies. If two apply at once, the one higher in this list goes first:
+  1. **Discard:** at the start of the drill, they take Thassa's Oracle from your hand, or failing that Force of Will, Daze or Pact of Negation. If you hold none of those, they take nothing.
+  2. **Surgical Extraction:** when Doomsday reaches your graveyard after resolving, they exile it with Surgical. Every other Doomsday in your hand and library is exiled too, and you shuffle your library, which breaks a pile whose order matters.
+  3. **Mindbreak Trap:** when you cast your third spell this turn (cycling and other abilities don't count), they cast it for free and exile every spell of yours on the stack. The count resets when your turn starts.
+  4. **Force of Will:** they counter Thassa's Oracle when it's cast.
+  5. **Counterspell:** the same as Force of Will, with a note that they have two lands untapped.
+  6. **Daze:** they Daze the first spell you cast that you couldn't pay one more mana for at that moment, or failing that Thassa's Oracle. When their Daze resolves, the app asks "Pay {1}?" and uses auto-pay. If you can't pay, your spell is countered.
+  7. **Stifle:** they counter the Oracle's trigger.
+  8. **Instant removal:** they remove Thassa's Oracle in response to its trigger, so your devotion drops to what's left.
+- **Cavern of Souls:** an Oracle cast with Cavern mana can't be countered, so rules 4 to 6 skip it.
+- **Testing:** one test per rule. The 12 reference lines, written as your actions, must win against these rules exactly as written. A line that only wins against a kinder opponent is wrong, and the answer gets fixed, not the rule.
+- **Reference answers say how they meet each rule.** Several already do. Any that hedge ("if they Daze it") become specific.
 
 ## Builder's calls (mine, correct any)
 
@@ -174,4 +189,6 @@ The banner gets each drill's goal and the drill's opponent from the template. Th
 - Predict names a card from a list of the names in your deck.
 - Ideas Unbound's end-of-turn discard is a reminder, not enforced: drills end before then.
 - Jace, Wielder of Mysteries and any other card without a script resolve by hand.
+- The opponent's rules above, including the discard priority (Oracle, then protection) and the order when two rules apply at once.
+- Random spots use the same opponent: the interactions you pick are their hand.
 - New branch `feat/playmat`, cut from `feat/v1` (PR #1 isn't merged yet).
