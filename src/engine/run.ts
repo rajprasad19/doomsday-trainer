@@ -1,6 +1,7 @@
 import { drawCards, nextRandom } from '../actions';
 import { findCard } from '../cards/index';
-import type { GameState, Pending } from '../state';
+import { findCard as findDef } from '../cards/index';
+import type { GameState, Pending, Resolving } from '../state';
 import { scriptFor, type Step } from './scripts';
 
 // Runs a resolving item's script one step at a time, pausing on choices.
@@ -9,8 +10,8 @@ import { scriptFor, type Step } from './scripts';
 const PERMANENT_TYPES = new Set(['Creature', 'Artifact', 'Enchantment', 'Planeswalker', 'Land']);
 
 /** Start resolving the stack item `itemId` with the script of card `script`. */
-export function startResolving(s: GameState, itemId: string, script: string): void {
-  s.resolving = { itemId, script, pc: 0, vars: {} };
+export function startResolving(s: GameState, itemId: string, script: string, vars: Resolving['vars'] = {}): void {
+  s.resolving = { itemId, script, pc: 0, vars };
   continueResolving(s);
 }
 
@@ -80,6 +81,14 @@ function question(s: GameState, step: Step): Pending | undefined {
       if (!options.length) return undefined;
       return { kind: 'order', prompt: `Put the top ${options.length} back in any order (tap them top first), or shuffle.`, options: [...options, 'shuffle'], min: 1, max: options.length };
     }
+    case 'fetchLand': {
+      const types = (s.resolving?.vars.types ?? []) as string[];
+      const options = s.zones.library
+        .filter((c) => types.some((t) => new RegExp(`\\b${t}\\b`).test(findDef(c.name)?.subtypes ?? '')))
+        .map((c) => c.id);
+      if (!options.length) return undefined;
+      return { kind: 'pick', prompt: `Search for ${types.map((t) => `an ${t}`).join(' or ')} card.`.replace(/\ban ([^AEIOU])/g, 'a $1'), options, min: 1, max: 1 };
+    }
     case 'putBack': {
       const n = Math.min(step.n, s.zones.hand.length);
       if (!n) return undefined;
@@ -102,6 +111,7 @@ function run(s: GameState, step: Step): void {
     case 'addMana': for (const c of step.mana) s.mana[c] += 1; return;
     case 'mill': s.zones.graveyard.push(...s.zones.library.splice(0, step.n)); return;
     case 'note': s.log.push(step.text); return;
+    case 'shuffle': shuffleLibrary(s); return;
     default: return; // choice steps with nothing to look at
   }
 }
@@ -129,6 +139,10 @@ function answer(s: GameState, step: Step, picks: string[]): void {
       const looked = s.pending!.options.filter((o) => o !== 'shuffle');
       if (picks.includes('shuffle') || picks.length !== looked.length) throw new Error(`Put all ${looked.length} cards in order, or shuffle.`);
       lib.unshift(...picks.map(take));
+      return;
+    }
+    case 'fetchLand': {
+      s.zones.battlefield.push({ ...take(picks[0]!), tapped: false });
       return;
     }
     case 'putBack': {

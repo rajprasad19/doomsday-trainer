@@ -18,6 +18,9 @@ export type Step =
   /** Put n cards from your hand on top; the first pick ends up on top. */
   | { op: 'putBack'; n: number }
   | { op: 'mill'; n: number }
+  /** Pick a land from the library whose subtypes match `vars.types`; it enters untapped. */
+  | { op: 'fetchLand' }
+  | { op: 'shuffle' }
   | { op: 'note'; text: string }
   /** A special case handled by name in run.ts. */
   | { op: 'custom'; fn: string };
@@ -32,6 +35,9 @@ const BY_NAME: Record<string, Step[]> = {
   Ponder: [{ op: 'ponder', n: 3 }, { op: 'draw', n: 1 }],
   Preordain: [{ op: 'scry', n: 2 }, { op: 'draw', n: 1 }],
   Opt: [{ op: 'scry', n: 1 }, { op: 'draw', n: 1 }],
+  // Triggers and abilities: keyed "trigger: <what>" (see scriptKey in play.ts).
+  'trigger: cycling': [{ op: 'draw', n: 1 }],
+  'trigger: fetch': [{ op: 'fetchLand' }, { op: 'shuffle' }],
 };
 
 export const SCRIPTS: Record<string, Step[]> = Object.fromEntries(

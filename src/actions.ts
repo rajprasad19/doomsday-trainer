@@ -1,5 +1,5 @@
-import type { ManaColor } from './cards/types';
-import { landColors } from './engine/cost';
+import type { CardDef, ManaColor } from './cards/types';
+import { activate, cast, resolveTop, type Ability, type CastMode } from './engine/play';
 import { applyChoice } from './engine/run';
 import { mulberry32 } from './rng';
 import { findInstance, type GameState, type Zone } from './state';
@@ -13,8 +13,11 @@ export type Action =
   | { type: 'emptyMana' }
   /** Your turn begins: untap, empty the pool, reset storm (spells this turn), draw. */
   | { type: 'startTurn' }
-  /** Tap a mana source for one mana of `color`. */
-  | { type: 'activate'; id: string; ability: 'mana'; color: ManaColor }
+  /** Cast a spell; `force` skips the cost and timing checks ("Cast anyway"). */
+  | { type: 'cast'; id: string; mode?: CastMode; exileId?: string; returnId?: string; targetId?: string; force?: boolean }
+  /** mana: tap for `color`; sacMana: Lotus Petal; crack: LED; cycle: from hand; fetch: fetchland. */
+  | { type: 'activate'; id: string; ability: Ability; color?: ManaColor; sacId?: string }
+  | { type: 'resolveTop' }
   /** Answer the pending choice. */
   | { type: 'choose'; picks: string[] }
   /** Doomsday resolving: instance ids from library + graveyard, top card first. */
@@ -54,15 +57,16 @@ export function pileRequirement(s: GameState): number {
 }
 
 /** Pure: returns a new state and never touches `s`. Throws on an invalid action. */
-export function reduce(s: GameState, a: Action): GameState {
+/** `extra` holds the card definitions of a pasted list's custom cards. */
+export function reduce(s: GameState, a: Action, extra: readonly CardDef[] = []): GameState {
   if (s.outcome) throw new Error('The game is over.');
   if (s.pending && a.type !== 'choose') throw new Error('Finish the current choice first.');
-  const next = apply(structuredClone(s), a);
+  const next = apply(structuredClone(s), a, extra);
   checkOutcome(next);
   return next;
 }
 
-function apply(next: GameState, a: Action): GameState {
+function apply(next: GameState, a: Action, extra: readonly CardDef[]): GameState {
   switch (a.type) {
     case 'move': {
       const found = findInstance(next, a.id);
@@ -104,15 +108,19 @@ function apply(next: GameState, a: Action): GameState {
       for (const k of Object.keys(next.mana) as ManaColor[]) next.mana[k] = 0;
       return next;
     }
-    case 'activate': {
-      const p = next.zones.battlefield.find((c) => c.id === a.id);
-      if (!p) throw new Error(`No permanent with id ${a.id}`);
-      if (p.tapped) throw new Error(`${p.name} is already tapped.`);
-      if (!landColors(p.name).includes(a.color)) throw new Error(`${p.name} can't make that colour.`);
-      p.tapped = true;
-      next.mana[a.color] += 1;
+    case 'cast': {
+      const { type: _t, id, ...o } = a;
+      cast(next, id, o, extra);
       return next;
     }
+    case 'activate': {
+      const { type: _t, id, ...o } = a;
+      activate(next, id, o, extra);
+      return next;
+    }
+    case 'resolveTop':
+      resolveTop(next, extra);
+      return next;
     case 'choose':
       applyChoice(next, a.picks);
       return next;
