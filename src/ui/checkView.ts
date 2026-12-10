@@ -4,6 +4,7 @@ import type { App, DrillSession } from './app';
 import { copyText, h } from './dom';
 import { nextDrill } from './home';
 import { wikiFor } from './links';
+import { flagReport, issueUrl } from './report';
 
 const GRADE_LABEL: Record<Grade, string> = { got: 'Got it', close: 'Close', missed: 'Missed' };
 
@@ -65,6 +66,19 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
         h('button', { onclick: () => { ui.flagging = true; rerender(); } }, flag ? 'Edit flag' : 'Flag as wrong'),
         flag ? h('button', { onclick: () => { store.clearFlag(d.key); rerender(); } }, 'Clear flag') : null);
 
+  // A flag stays in this browser: offer to send it to the author.
+  const report = flag && !ui.flagging ? flagReport(d, flag.note, lockedPile(d), d.references, app.list.name) : undefined;
+  const reportArea = report
+    ? (() => {
+        const host = h('div', { class: 'report' },
+          h('p', { class: 'hint small' }, 'Flags stay in this browser. Send this one to the author:'));
+        host.append(h('div', { class: 'row' },
+          h('a', { class: 'button', href: issueUrl(report), target: '_blank', rel: 'noopener' }, 'Report on GitHub'),
+          h('button', { onclick: () => copyText(`${report.title}\n\n${report.body}`, host) }, 'Copy report')));
+        return host;
+      })()
+    : null;
+
   const others = STARTER_SCENARIOS.filter((t) => t.id !== d.key);
   const next = d.kind === 'scenario' && others.length ? nextDrill(store, others) : undefined;
 
@@ -79,6 +93,7 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
       onclick: () => { store.setGrade(d.key, g); rerender(); },
     }, GRADE_LABEL[g]))),
     flagArea,
+    reportArea,
     next ? h('button', { class: 'primary big next', onclick: () => app.startScenario(next) }, 'Next drill →') : null,
   );
 }

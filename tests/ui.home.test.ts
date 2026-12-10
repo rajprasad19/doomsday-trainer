@@ -229,3 +229,10 @@ describe('lists screen', () => {
     expect(store.lists().some((l) => l.id === 'x')).toBe(false);
   });
 });
+
+test("the footer carries Wizards' Fan Content Policy notice", () => {
+  ({ root, store } = freshDom());
+  boot(root, store);
+  expect($('.foot').textContent).toContain(
+    'Doomsday Trainer is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.');
+});

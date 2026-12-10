@@ -2,10 +2,15 @@
 
 A practice tool for **Legacy Doomsday**. Pick or paste a decklist, take one of the
 hand-written drills or deal a random spot, build the five-card Doomsday pile, play
-it out in a sandbox, and compare it with reference answers.
+the turn out on a playmat against a rules-driven opponent, and compare your pile with reference answers.
 
-**Play it:** https://claude.ai/artifact/UPwvmzFMT6e6E75ojLFMGn (a private Claude artifact; the
-owner can share it from that page). Or build it and open `dist/index.html` from disk.
+**Play it:** https://rajprasad19.github.io/doomsday-trainer/ (rebuilt from `main` on every push).
+Your grades, flags, lists and drills are saved in your own browser only. Or build it and open `dist/index.html` from disk.
+
+## Found a wrong answer?
+
+Press **Flag as wrong** on the check screen, then **Report on GitHub** (opens a filled-in issue) or
+**Copy report** (paste it to the author anywhere). Flags never leave your browser on their own.
 
 ## How a drill works
 

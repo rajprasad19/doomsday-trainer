@@ -78,8 +78,14 @@ try {
   check(won === 'You won.', `s01 banner at the end: "${won}"`);
   await coach('Check');
   await button('Got it').click();
+  await button('Flag as wrong').click();
+  await page.locator('textarea.flag-note').fill('Step 3 should be Ponder');
+  await button('Save flag').click();
+  const report = await page.locator('.report a').getAttribute('href');
+  check(report?.startsWith('https://github.com/rajprasad19/doomsday-trainer/issues/new?'), `report link: ${report}`);
   await fits('check');
   await shot('check');
+  await button('Clear flag').click();
 
   // The grade survives a reload.
   await page.reload();
