@@ -13,7 +13,8 @@ function resolve(name: string, zones: Parameters<typeof stateWith>[0], patch: Pa
 }
 
 test('Gitaxian Probe: "Look at target player\'s hand. Draw a card."', () => {
-  const r = resolve('Gitaxian Probe', { library: ['A'] }, { oppHand: ['force', 'daze'] });
+  // A spare Island, so their Daze stays in hand.
+  const r = resolve('Gitaxian Probe', { library: ['A'], battlefield: ['Island'] }, { oppHand: ['force', 'daze'] });
   expect(r.log).toContain('Their hand: Force of Will, Daze.');
   expect(names(r.zones.hand)).toEqual(['A']);
   expect(names(r.zones.graveyard)).toEqual(['Gitaxian Probe']);
@@ -76,7 +77,7 @@ test('Cabal Ritual: "Add {B}{B}{B}. Threshold — Add {B}{B}{B}{B}{B} instead if
 });
 
 test('Duress: "You choose a noncreature, nonland card from it. That player discards that card."', () => {
-  const r = resolve('Duress', {}, { oppHand: ['force', 'daze', 'force'] });
+  const r = resolve('Duress', { battlefield: ['Island'] }, { oppHand: ['force', 'daze', 'force'] });
   expect(r.pending).toEqual(expect.objectContaining({ kind: 'pick', options: ['force', 'daze'], min: 1, max: 1 }));
   const done = reduce(r, { type: 'choose', picks: ['force'] });
   expect(done.oppHand).toEqual(['daze', 'force']);

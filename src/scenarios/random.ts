@@ -1,5 +1,6 @@
 import { findCard } from '../cards/index';
 import { expandMain, type ParseResult } from '../decklist';
+import { opponentOnStart } from '../engine/opponent';
 import { INTERACTION_IDS } from '../interactions';
 import { blackManaAvailable, makesBlack } from '../mana';
 import { mulberry32, pick, shuffle } from '../rng';
@@ -70,5 +71,6 @@ export function dealRandomSpot(deck: ParseResult, seed: number, opts: SpotOption
   }
   s.oppHand = s.interaction.filter((i) => i !== 'none');
   s.seed = seed;
+  opponentOnStart(s);
   return { ok: true, state: s, code: codeFromSeed(seed) };
 }

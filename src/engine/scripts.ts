@@ -36,6 +36,14 @@ export type Step =
   | { op: 'oracle' }
   /** Counter the resolving item's target. `exile`: exile it instead of the graveyard. */
   | { op: 'counter'; exile?: boolean }
+  /** Their Daze: ask "Pay {1}?"; counter the target unless you can and do. */
+  | { op: 'oppDaze' }
+  /** Their Mindbreak Trap: exile every spell of yours on the stack. */
+  | { op: 'mindbreak' }
+  /** Their removal: the target permanent goes to your graveyard. */
+  | { op: 'removeTarget' }
+  /** Their Surgical Extraction: exile the target from your graveyard, every card with its name from hand and library, then shuffle. */
+  | { op: 'surgical' }
   | { op: 'note'; text: string };
 
 const B = 'B' as const;
@@ -68,6 +76,14 @@ const BY_NAME: Record<string, Step[]> = {
   'trigger: fetch': [{ op: 'search', find: 'types', to: 'battlefield' }],
   'enters: Undercity Sewers': [{ op: 'surveil', n: 1 }],
   "enters: Thassa's Oracle": [{ op: 'oracle' }],
+  // The opponent's spells: keyed "opp: <interaction id>" (see opponent.ts).
+  'opp: force': [{ op: 'counter' }],
+  'opp: counterspell': [{ op: 'counter' }],
+  'opp: stifle': [{ op: 'counter' }],
+  'opp: daze': [{ op: 'oppDaze' }],
+  'opp: mindbreak': [{ op: 'mindbreak' }],
+  'opp: removal': [{ op: 'removeTarget' }],
+  'opp: surgical': [{ op: 'surgical' }],
 };
 
 export const SCRIPTS: Record<string, Step[]> = Object.fromEntries(

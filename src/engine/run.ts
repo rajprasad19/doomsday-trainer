@@ -2,7 +2,7 @@ import { drawCards, lockIn, nextRandom, pileRequirement } from '../actions';
 import { findCard } from '../cards/index';
 import { INTERACTIONS } from '../interactions';
 import type { CardInstance, GameState, InteractionId, Pending, Resolving } from '../state';
-import { devotionToBlue } from './cost';
+import { autoPay, devotionToBlue } from './cost';
 import { opponentOnDoomsday, opponentOnTrigger } from './opponent';
 import { scriptFor, type Step } from './scripts';
 
@@ -159,6 +159,11 @@ function question(s: GameState, step: Step): Pending | undefined {
       if (x === 0 || x >= n) return undefined;
       return { kind: 'pick', prompt: `Thassa's Oracle: devotion ${x}, ${n} cards in your library. Pick up to one to keep on top; the rest go to the bottom.`, options: s.zones.library.slice(0, x).map((c) => c.id), min: 0, max: 1 };
     }
+    case 'oppDaze': {
+      const target = targetOf(s);
+      if (!target) return undefined;
+      return { kind: 'yesno', prompt: `Pay {1} for ${target.name}?`, options: ['yes', 'no'], min: 1, max: 1 };
+    }
     case 'discardOpp': {
       const options = [...new Set(s.oppHand)];
       if (!options.length) return undefined;
@@ -195,6 +200,35 @@ function run(s: GameState, step: Step): void {
       return;
     case 'predict': drawCards(s, 1); return; // nothing anywhere to name: the draw still happens
     case 'counter': counter(s, step.exile ?? false); return;
+    case 'oppDaze': fizzle(s); return; // asked only while the target is there
+    case 'mindbreak': {
+      const mine = s.zones.stack.filter((c) => !c.kind);
+      if (!mine.length) return fizzle(s);
+      s.zones.stack = s.zones.stack.filter((c) => c.kind);
+      s.zones.exile.push(...mine.map((c) => ({ id: c.id, name: c.name, tapped: false })));
+      return;
+    }
+    case 'removeTarget': {
+      const me = resolvingItem(s);
+      const i = s.zones.battlefield.findIndex((c) => c.id === me?.target);
+      if (i < 0) return fizzle(s);
+      const [gone] = s.zones.battlefield.splice(i, 1);
+      s.zones.graveyard.push({ ...gone!, tapped: false });
+      return;
+    }
+    case 'surgical': {
+      const me = resolvingItem(s);
+      const i = s.zones.graveyard.findIndex((c) => c.id === me?.target);
+      if (i < 0) return fizzle(s);
+      const name = s.zones.graveyard[i]!.name;
+      s.zones.exile.push(...s.zones.graveyard.splice(i, 1));
+      for (const z of ['hand', 'library'] as const) {
+        s.zones.exile.push(...s.zones[z].filter((c) => c.name === name));
+        s.zones[z] = s.zones[z].filter((c) => c.name !== name);
+      }
+      shuffleLibrary(s);
+      return;
+    }
     case 'doomsday': doomsday(s, []); return;
     case 'oracle': {
       const { x, n } = oracleNumbers(s);
@@ -211,15 +245,31 @@ function doomsday(s: GameState, pile: string[]): void {
   opponentOnDoomsday(s);
 }
 
+/** The stack item the resolving item targets, if it is still there. */
+function targetOf(s: GameState): CardInstance | undefined {
+  const me = resolvingItem(s);
+  return s.zones.stack.find((c) => c.id === me?.target && c.id !== me?.id);
+}
+
+function fizzle(s: GameState): void {
+  const me = resolvingItem(s);
+  if (me) s.log.push(`${me.name} had no target.`);
+}
+
+/** Counter the target: a card goes to the graveyard (or exile); a trigger or opponent spell just leaves. */
+function counterItem(s: GameState, target: CardInstance, exile = false): void {
+  s.zones.stack.splice(s.zones.stack.indexOf(target), 1);
+  if (!target.kind) (exile ? s.zones.exile : s.zones.graveyard).push({ id: target.id, name: target.name, tapped: false });
+}
+
 function counter(s: GameState, exile: boolean): void {
   const me = resolvingItem(s);
   if (!me) return;
-  const target = s.zones.stack.find((c) => c.id === me.target && c.id !== me.id);
-  if (!target) return void s.log.push(`${me.name} had no target.`);
+  const target = targetOf(s);
+  if (!target) return fizzle(s);
   if (target.uncounterable) return void s.log.push(`${target.name} can't be countered.`);
-  s.zones.stack.splice(s.zones.stack.indexOf(target), 1);
-  if (target.kind === 'opponent' && me.name === 'Daze') s.log.push("They don't pay for Daze.");
-  if (!target.kind) (exile ? s.zones.exile : s.zones.graveyard).push({ id: target.id, name: target.name, tapped: false });
+  if (target.kind === 'opponent' && !me.kind && me.name === 'Daze') s.log.push("They don't pay for Daze.");
+  counterItem(s, target, exile);
 }
 
 function answer(s: GameState, step: Step, picks: string[]): void {
@@ -278,6 +328,17 @@ function answer(s: GameState, step: Step, picks: string[]): void {
         [rest[i], rest[j]] = [rest[j]!, rest[i]!];
       }
       lib.push(...rest);
+      return;
+    }
+    case 'oppDaze': {
+      const target = targetOf(s)!;
+      if (picks[0] === 'yes') {
+        const pay = autoPay(s, { generic: 1, colored: [], phyrexian: [] }, { forCreature: false, phyrexianWithLife: false });
+        // Take only what paying changed: the runner holds on to s.resolving.
+        if (pay.ok) return void Object.assign(s, { zones: pay.state.zones, mana: pay.state.mana });
+        s.log.push("You couldn't pay {1}.");
+      }
+      counterItem(s, target);
       return;
     }
     case 'discardOpp': {
