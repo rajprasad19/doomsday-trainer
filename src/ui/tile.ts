@@ -5,6 +5,10 @@ import type { CardInstance } from '../state';
 import { manaCost } from './cardSheet';
 import { h } from './dom';
 
+// Words too long for a tile even at the smallest name size, with a soft hyphen where they may break.
+const BREAKS: Record<string, string> = { Necrodominance: 'Necro\u00ADdominance', Manamorphose: 'Mana\u00ADmorphose' };
+const shownName = (name: string) => name.split(' ').map((w) => BREAKS[w] ?? w).join(' ');
+
 export interface TileOpts { onTap: () => void; extra: readonly CardDef[]; lifted?: boolean }
 
 /** A card on the table: its art (or its type) with cost pips and name. Tapped cards lie sideways. */
@@ -21,6 +25,6 @@ export function tile(c: CardInstance, opts: TileOpts): HTMLElement {
   },
   art ? h('img', { class: 'tile-art', src: art.art, alt: '', draggable: 'false' }) : null,
   def?.cost ? manaCost(def.cost) : null,
-  h('span', { class: 'tile-name' }, c.name),
+  h('span', { class: 'tile-name' }, shownName(c.name)),
   type && !art ? h('span', { class: 'tile-type' }, type) : null);
 }

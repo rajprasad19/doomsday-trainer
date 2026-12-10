@@ -34,3 +34,12 @@ test('triggers and opponent items get no art', () => {
   expect(make('Island', { kind: 'opponent' }).querySelector('img')).toBeNull();
   expect(make('Island', { kind: 'trigger' }).classList.contains('has-art')).toBe(false);
 });
+
+test('the longest card names get a soft hyphen at a syllable; the label keeps the real name', () => {
+  const t = make('Necrodominance');
+  expect(t.querySelector('.tile-name')!.textContent).toBe('Necro­dominance');
+  expect(t.getAttribute('aria-label')).toBe('Necrodominance');
+  expect(t.getAttribute('data-name')).toBe('Necrodominance');
+  expect(make('Manamorphose').querySelector('.tile-name')!.textContent).toBe('Mana­morphose');
+  expect(make('Brainstorm').querySelector('.tile-name')!.textContent).toBe('Brainstorm');
+});

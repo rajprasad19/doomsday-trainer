@@ -2,12 +2,13 @@
 // Opens dist/index.html from disk and plays it the way a person would, by tapping:
 // drill s01 from Doomsday to "You won.", Check and grade; a reload keeps the grade;
 // the Force drill shows the opponent's Force on the stack; a random spot is dealt and
-// crowded with an 8-card hand and 7 permanents without overflowing the screen.
+// crowded with an 8-card hand and 7 permanents without overflowing the screen or splitting a card name.
 // Fails on any console error or any request that isn't file://.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { brokenNames } from './nameCheck.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -135,6 +136,7 @@ try {
   while (await page.locator('[data-zone="hand"] .tile').count() < 8) await fetchTo('hand');
   while (await page.locator('[data-zone="battlefield"] .tile').count() < 7) await fetchTo('battlefield');
   await fits('crowded table');
+  for (const b of await page.evaluate(brokenNames)) problems.push(`crowded table: ${b}`);
   await shot('crowded');
   await page.emulateMedia({ colorScheme: 'dark' });
   await fits('crowded table, dark');

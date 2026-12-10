@@ -8,6 +8,7 @@ import { createStore, type Store } from '../storage';
 import { clear } from './dom';
 import { renderDrill } from './drill';
 import { renderDrills, resetDrillsState } from './drills';
+import { fitNames } from './fitNames';
 import { capture, play } from './flip';
 import { renderHome } from './home';
 import { renderLists, resetListsState } from './lists';
@@ -80,6 +81,7 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
       else if (route === 'spot') renderSpot(root, app);
       else if (route === 'drill') renderDrill(root, app);
       else renderHome(root, app);
+      if (route === 'drill') fitNames(root);
       if (before) play(root, before);
       if (changed) window.scrollTo?.(0, 0);
     },
