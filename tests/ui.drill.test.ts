@@ -18,6 +18,7 @@ const S01_PILE = ['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will
 
 function openScenario(id: string) {
   boot(root, store);
+  button('All drills').click();
   ($(`[data-scenario="${id}"] .open`) as HTMLButtonElement).click();
 }
 
@@ -48,6 +49,7 @@ describe('drill screen', () => {
 
   test('Resolve Doomsday disabled until Doomsday is on the stack', () => {
     boot(root, store);
+    button('Random spot').click();
     button('Deal a random spot').click();
     expect(button('Resolve Doomsday').disabled).toBe(true);
     const doomsday = $$('[data-zone="hand"] .card').find((c) => c.textContent?.includes('Doomsday'))!;
@@ -179,6 +181,7 @@ describe('drill screen', () => {
 
   test('random spots say there is no reference and show their code', () => {
     boot(root, store);
+    button('Random spot').click();
     button('Deal a random spot').click();
     const code = $('h1').textContent!.replace('Random spot ', '');
     const doomsday = $$('[data-zone="hand"] .card').find((c) => c.textContent?.includes('Doomsday'))!;

@@ -106,7 +106,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
 
   root.append(
     h('header', { class: 'top' },
-      h('button', { class: 'back', onclick: () => app.go('home') }, '← Drills'),
+      h('button', { class: 'back', onclick: () => app.go('drills') }, '← Drills'),
       h('h1', {}, d.title)),
     h('main', { class: 'drill' },
       h('p', { class: 'brief' }, d.brief),

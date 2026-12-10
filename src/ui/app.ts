@@ -7,10 +7,13 @@ import type { HiddenReference, ReferenceAnswer, ScenarioTemplate } from '../scen
 import { createStore, type Store } from '../storage';
 import { clear } from './dom';
 import { renderDrill } from './drill';
-import { renderHome, resetHomeState } from './home';
+import { renderDrills, resetDrillsState } from './drills';
+import { renderHome } from './home';
 import { renderLists, resetListsState } from './lists';
+import { renderSpot, resetSpotState } from './spot';
 
-export type Route = 'home' | 'lists' | 'drill';
+export type Route = 'home' | 'drills' | 'spot' | 'lists' | 'drill';
+const ROUTES: Route[] = ['home', 'drills', 'spot', 'lists', 'drill'];
 
 export interface DrillSession {
   kind: 'scenario' | 'spot';
@@ -43,7 +46,7 @@ export interface App {
 
 function routeFromHash(hash: string): Route {
   const r = hash.replace(/^#/, '');
-  return r === 'lists' || r === 'drill' ? r : 'home';
+  return (ROUTES as string[]).includes(r) ? (r as Route) : 'home';
 }
 
 export function boot(root: HTMLElement, store: Store = createStore()): App {
@@ -70,6 +73,8 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
       renderedDrill = app.drill;
       clear(root);
       if (route === 'lists') renderLists(root, app);
+      else if (route === 'drills') renderDrills(root, app);
+      else if (route === 'spot') renderSpot(root, app);
       else if (route === 'drill') renderDrill(root, app);
       else renderHome(root, app);
       if (changed) window.scrollTo?.(0, 0);
@@ -107,7 +112,8 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
     app.deck = parseDecklist(app.list.text, app.extra);
   }
 
-  resetHomeState();
+  resetDrillsState();
+  resetSpotState();
   resetListsState();
   loadActive();
   window.addEventListener('hashchange', () => {
