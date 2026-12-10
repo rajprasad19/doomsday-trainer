@@ -30,6 +30,10 @@ export type Step =
   | { op: 'revealOpp' }
   /** Choose a card from the opponent's hand; they discard it. */
   | { op: 'discardOpp' }
+  /** Doomsday: choose the pile (top card first) from your library and graveyard; lock it in. */
+  | { op: 'doomsday' }
+  /** Thassa's Oracle trigger: look at the top X (devotion to blue); win if X ≥ library size. */
+  | { op: 'oracle' }
   /** Counter the resolving item's target. `exile`: exile it instead of the graveyard. */
   | { op: 'counter'; exile?: boolean }
   | { op: 'note'; text: string };
@@ -38,6 +42,7 @@ const B = 'B' as const;
 const draw = (n: number): Step => ({ op: 'draw', n });
 
 const BY_NAME: Record<string, Step[]> = {
+  Doomsday: [{ op: 'doomsday' }],
   'Dark Ritual': [{ op: 'addMana', mana: [B, B, B] }],
   'Cabal Ritual': [{ op: 'addMana', mana: [B, B, B], threshold: [B, B, B, B, B] }],
   "Night's Whisper": [draw(2), { op: 'loseLife', n: 2 }],
@@ -62,6 +67,7 @@ const BY_NAME: Record<string, Step[]> = {
   'trigger: cycling': [draw(1)],
   'trigger: fetch': [{ op: 'search', find: 'types', to: 'battlefield' }],
   'enters: Undercity Sewers': [{ op: 'surveil', n: 1 }],
+  "enters: Thassa's Oracle": [{ op: 'oracle' }],
 };
 
 export const SCRIPTS: Record<string, Step[]> = Object.fromEntries(

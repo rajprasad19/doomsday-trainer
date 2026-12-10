@@ -3,7 +3,7 @@ import type { CardDef, ManaColor } from '../cards/types';
 import type { CardInstance, GameState } from '../state';
 import { autoPay, landColors, parseCost } from './cost';
 import { opponentOnCast } from './opponent';
-import { startResolving } from './run';
+import { enterBattlefield, entersTrigger, startResolving } from './run';
 import { scriptFor } from './scripts';
 
 // Casting spells, activating abilities and resolving the stack.
@@ -151,7 +151,7 @@ export function activate(s: GameState, id: string, o: ActivateOpts, extra: reado
       s.life -= 1;
       sacrifice();
       const itemId = `${id}:fetch`;
-      s.zones.stack.push({ id: itemId, name: `${p.name}: fetch`, tapped: false, kind: 'trigger', source: id });
+      s.zones.stack.push({ id: itemId, name: `${p.name}: search`, tapped: false, kind: 'trigger', source: id, script: 'trigger: fetch' });
       startResolving(s, itemId, 'trigger: fetch', { types: [m[1]!, m[2]!] });
       return;
     }
@@ -180,15 +180,12 @@ function cycle(s: GameState, id: string, sacId: string | undefined, extra: reado
   if (life) s.life -= Number(life[1]);
   s.zones.hand.splice(s.zones.hand.indexOf(card), 1);
   s.zones.graveyard.push(card);
-  s.zones.stack.push({ id: `${id}:cycle`, name: `${card.name}: cycling`, tapped: false, kind: 'trigger', source: id });
+  s.zones.stack.push({ id: `${id}:cycle`, name: `${card.name}: cycling`, tapped: false, kind: 'trigger', source: id, script: 'trigger: cycling' });
 }
 
-/** The script key for a stack item: triggers use "trigger: <what>", cards their name. */
+/** The script key for a stack item: triggers carry theirs, cards use their name. */
 export function scriptKey(item: CardInstance): string {
-  if (item.kind !== 'trigger') return item.name;
-  const at = item.name.lastIndexOf(': ');
-  const what = item.name.slice(at + 2);
-  return what === 'enters' ? `enters: ${item.name.slice(0, at)}` : `trigger: ${what}`;
+  return item.script ?? item.name;
 }
 
 /** Play a land from your hand: it enters (tapped, if its text says so) and its enters trigger resolves at once. */
@@ -199,11 +196,10 @@ export function playLand(s: GameState, id: string, extra: readonly CardDef[] = [
   if (!isLand(def)) throw new Error('Only lands can be played.');
   s.zones.hand.splice(s.zones.hand.indexOf(card), 1);
   s.zones.battlefield.push({ ...card, tapped: /This land enters tapped/.test(def?.text ?? '') });
-  const trigger: CardInstance = { id: `${id}:enters`, name: `${card.name}: enters`, tapped: false, kind: 'trigger', source: id };
-  const key = scriptKey(trigger);
-  if (!scriptFor(key)) return;
+  const trigger = entersTrigger(card);
+  if (!trigger) return;
   s.zones.stack.push(trigger);
-  startResolving(s, trigger.id, key);
+  startResolving(s, trigger.id, trigger.script!);
 }
 
 /** Resolve the top item of the stack. */
@@ -216,8 +212,8 @@ export function resolveTop(s: GameState, extra: readonly CardDef[] = []): void {
   if (top.kind) return;
   const def = findCard(top.name, extra);
   if (isPermanent(def)) {
-    s.zones.battlefield.push({ ...top, tapped: false });
-    if (/When this \w+ enters/.test(def?.text ?? '')) s.log.push(`${top.name} entered: do its trigger by hand.`);
+    enterBattlefield(s, { id: top.id, name: top.name, tapped: false });
+    if (!entersTrigger(top) && /When this \w+ enters/.test(def?.text ?? '')) s.log.push(`${top.name} entered: do its trigger by hand.`);
   } else {
     s.zones.graveyard.push({ id: top.id, name: top.name, tapped: false });
     s.log.push(`${top.name} resolved: do its effect by hand.`);

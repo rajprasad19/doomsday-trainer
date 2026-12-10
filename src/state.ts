@@ -18,6 +18,8 @@ export interface CardInstance {
   target?: string;
   /** Cast with Cavern of Souls mana. */
   uncounterable?: boolean;
+  /** Trigger or ability: the script it resolves with (see scripts.ts). */
+  script?: string;
   /** Cast with flashback: exiled instead of going to the graveyard. */
   flashback?: boolean;
 }

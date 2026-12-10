@@ -138,6 +138,16 @@ function lockPile(s: GameState, pile: string[]): GameState {
   if (s.pileLocked) throw new Error('The pile is already locked in');
   const ddIndex = s.zones.stack.map((c) => c.name).lastIndexOf('Doomsday');
   if (ddIndex < 0) throw new Error('Doomsday is not on the stack');
+  lockIn(s, pile, ddIndex);
+  return s;
+}
+
+/**
+ * Doomsday resolves with `pile` (ids from library + graveyard, top card first): the pile becomes
+ * your library, everything else in those zones is exiled, Doomsday (stack index `ddIndex`) goes to
+ * the graveyard and you lose half your life, rounded up. Mutates `s`.
+ */
+export function lockIn(s: GameState, pile: string[], ddIndex: number): void {
   const need = pileRequirement(s);
   if (pile.length !== need) throw new Error(`The pile needs exactly ${need} cards`);
   if (new Set(pile).size !== pile.length) throw new Error('A card is in the pile twice');
@@ -150,11 +160,10 @@ function lockPile(s: GameState, pile: string[]): GameState {
   });
   const rest = pool.filter((c) => !pile.includes(c.id));
 
-  const [doomsday] = s.zones.stack.splice(ddIndex, 1);
+  const [doomsday] = ddIndex >= 0 ? s.zones.stack.splice(ddIndex, 1) : [];
   s.zones.library = chosen.map((c) => ({ ...c, tapped: false }));
-  s.zones.graveyard = [doomsday!];
+  s.zones.graveyard = doomsday ? [{ id: doomsday.id, name: doomsday.name, tapped: false }] : [];
   s.zones.exile.push(...rest);
   if (s.life > 0) s.life -= Math.ceil(s.life / 2);
   s.pileLocked = true;
-  return s;
 }

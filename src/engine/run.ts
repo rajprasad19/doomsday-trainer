@@ -1,7 +1,9 @@
-import { drawCards, nextRandom } from '../actions';
+import { drawCards, lockIn, nextRandom, pileRequirement } from '../actions';
 import { findCard } from '../cards/index';
 import { INTERACTIONS } from '../interactions';
 import type { CardInstance, GameState, InteractionId, Pending, Resolving } from '../state';
+import { devotionToBlue } from './cost';
+import { opponentOnDoomsday, opponentOnTrigger } from './opponent';
 import { scriptFor, type Step } from './scripts';
 
 // Runs a resolving item's script one step at a time, pausing on choices.
@@ -61,7 +63,29 @@ function finishResolving(s: GameState): void {
   const card: CardInstance = { id: item.id, name: item.name, tapped: false };
   if (item.flashback) return void s.zones.exile.push(card);
   const permanent = findCard(item.name)?.types.some((t) => PERMANENT_TYPES.has(t)) ?? false;
-  (permanent ? s.zones.battlefield : s.zones.graveyard).push(card);
+  if (!permanent) return void s.zones.graveyard.push(card);
+  enterBattlefield(s, card);
+}
+
+/** A permanent spell resolves: it enters, and its enters trigger (if scripted) goes on the stack. */
+export function enterBattlefield(s: GameState, card: CardInstance): void {
+  s.zones.battlefield.push({ ...card, tapped: false });
+  const trigger = entersTrigger(card);
+  if (!trigger) return;
+  s.zones.stack.push(trigger);
+  opponentOnTrigger(s, trigger.id);
+}
+
+/** The enters-the-battlefield trigger of `card`, if it has a script for one. */
+export function entersTrigger(card: CardInstance): CardInstance | undefined {
+  const script = `enters: ${card.name}`;
+  if (!scriptFor(script)) return undefined;
+  return { id: `${card.id}:enters`, name: `${card.name} trigger`, tapped: false, kind: 'trigger', source: card.id, script };
+}
+
+/** Thassa's Oracle: X and the library size, read when the trigger resolves. */
+function oracleNumbers(s: GameState): { x: number; n: number } {
+  return { x: devotionToBlue(s), n: s.zones.library.length };
 }
 
 const resolvingItem = (s: GameState) => s.zones.stack.find((c) => c.id === s.resolving?.itemId);
@@ -124,6 +148,17 @@ function question(s: GameState, step: Step): Pending | undefined {
       if (!options.length) return undefined;
       return { kind: 'name', prompt: 'Name a card. If it is the card you mill, you draw two.', options, min: 1, max: 1 };
     }
+    case 'doomsday': {
+      const options = [...s.zones.library, ...s.zones.graveyard].map((c) => c.id);
+      const need = pileRequirement(s);
+      if (!need) return undefined;
+      return { kind: 'pile', prompt: `Build your pile: pick ${need} cards from your library and graveyard, top card first.`, options, min: need, max: need };
+    }
+    case 'oracle': {
+      const { x, n } = oracleNumbers(s);
+      if (x === 0 || x >= n) return undefined;
+      return { kind: 'pick', prompt: `Thassa's Oracle: devotion ${x}, ${n} cards in your library. Pick up to one to keep on top; the rest go to the bottom.`, options: s.zones.library.slice(0, x).map((c) => c.id), min: 0, max: 1 };
+    }
     case 'discardOpp': {
       const options = [...new Set(s.oppHand)];
       if (!options.length) return undefined;
@@ -160,8 +195,20 @@ function run(s: GameState, step: Step): void {
       return;
     case 'predict': drawCards(s, 1); return; // nothing anywhere to name: the draw still happens
     case 'counter': counter(s, step.exile ?? false); return;
+    case 'doomsday': doomsday(s, []); return;
+    case 'oracle': {
+      const { x, n } = oracleNumbers(s);
+      if (x >= n) s.outcome ??= { result: 'won', reason: `Thassa's Oracle: devotion ${x} ≥ ${n} cards in your library.` };
+      return;
+    }
     default: return; // choice steps with nothing to look at
   }
+}
+
+function doomsday(s: GameState, pile: string[]): void {
+  const at = s.zones.stack.findIndex((c) => c.id === s.resolving?.itemId);
+  lockIn(s, pile, at);
+  opponentOnDoomsday(s);
 }
 
 function counter(s: GameState, exile: boolean): void {
@@ -218,6 +265,19 @@ function answer(s: GameState, step: Step, picks: string[]): void {
       const milled = lib.shift();
       if (milled) s.zones.graveyard.push(milled);
       drawCards(s, milled?.name === picks[0] ? 2 : 1);
+      return;
+    }
+    case 'doomsday':
+      doomsday(s, picks);
+      return;
+    case 'oracle': {
+      const looked = s.pending!.options;
+      const rest = looked.filter((id) => id !== picks[0]).map(take);
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(nextRandom(s) * (i + 1));
+        [rest[i], rest[j]] = [rest[j]!, rest[i]!];
+      }
+      lib.push(...rest);
       return;
     }
     case 'discardOpp': {
