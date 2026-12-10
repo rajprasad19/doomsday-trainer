@@ -58,3 +58,13 @@ export async function fetchArt(names: string[], deps: FetchDeps): Promise<Record
   }
   return out;
 }
+
+/** The run's quality bar: at least `ratio` of the cards got art (and there were cards to get). */
+export function meetsMinRatio(got: number, total: number, ratio: number): boolean {
+  return total > 0 && got / total >= ratio;
+}
+
+/** The page-weight bar: the art file is at most `maxKb` kilobytes. */
+export function meetsMaxKb(bytes: number, maxKb: number): boolean {
+  return bytes <= maxKb * 1024;
+}

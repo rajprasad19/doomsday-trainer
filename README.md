@@ -12,6 +12,18 @@ Your grades, flags, lists and drills are saved in your own browser only. Or buil
 Press **Flag as wrong** on the check screen, then **Report on GitHub** (opens a filled-in issue) or
 **Copy report** (paste it to the author anywhere). Flags never leave your browser on their own.
 
+## Card art
+
+Cards on the table show their art, and **Card text** shows the whole card. Both come from
+[Scryfall](https://scryfall.com/). The **Card art** workflow (`.github/workflows/art.yml`) fetches each
+built-in card's art, shrinks it, and commits `src/cards/art.generated.json`, which every build packs into the
+page, so the art works offline and on the Claude link too. The whole-card image in the panel loads from Scryfall
+when you're online, and the panel falls back to the card text when you're not.
+
+The workflow runs when the card list or the fetch script changes on `main`. To refresh the art by hand:
+**Actions → Card art → Run workflow**. Locally, `npm run fetch-art` does the same (it needs to reach Scryfall).
+Without the art file, cards show as text tiles.
+
 ## How a drill works
 
 1. Read the spot. The banner at the top of the table always says what to do next, and its button does it.

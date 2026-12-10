@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { expect, test, vi } from 'vitest';
-import { fetchArt, pickImages, shrinkArt, USER_AGENT } from '../scripts/fetch-art.ts';
+import { fetchArt, meetsMaxKb, meetsMinRatio, pickImages, shrinkArt, USER_AGENT } from '../scripts/fetch-art.ts';
 import doomsday from './fixtures/scryfall-doomsday.json';
 import dfc from './fixtures/scryfall-dfc.json';
 
@@ -68,4 +68,15 @@ test('fetchArt asks politely and skips failures', async () => {
   expect(USER_AGENT).toBe('DoomsdayTrainer/0.1 (+https://github.com/rajprasad19/doomsday-trainer)');
   expect(sleep).toHaveBeenCalledTimes(calls.length - 1);
   for (const [ms] of sleep.mock.calls) expect(ms).toBe(100);
+});
+
+test('the art run fails when too few cards got art', () => {
+  expect(meetsMinRatio(5, 10, 0.9)).toBe(false);
+  expect(meetsMinRatio(9, 10, 0.9)).toBe(true);
+  expect(meetsMinRatio(0, 0, 0.9)).toBe(false);
+});
+
+test('the art run fails when the art file is over budget', () => {
+  expect(meetsMaxKb(1250 * 1024, 1250)).toBe(true);
+  expect(meetsMaxKb(1250 * 1024 + 1, 1250)).toBe(false);
 });

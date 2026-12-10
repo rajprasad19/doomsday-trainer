@@ -27,7 +27,11 @@ try {
   const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 1 });
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-  page.on('request', (r) => { if (!r.url().startsWith('file://')) problems.push(`network request: ${r.url()}`); });
+  // The only outside requests allowed: Scryfall's whole-card images in the card panel (served a stand-in here).
+  const SCRYFALL = 'https://cards.scryfall.io/';
+  const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  await page.route(`${SCRYFALL}**`, (r) => r.fulfill({ contentType: 'image/png', body: PIXEL }));
+  page.on('request', (r) => { if (!r.url().startsWith('file://') && !r.url().startsWith(SCRYFALL)) problems.push(`network request: ${r.url()}`); });
 
   const fits = async (where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where} overflows ${width}px`);
   const shot = async (name) => { await page.waitForTimeout(300); await page.screenshot({ path: join(shots, `${name}-${width}.png`), fullPage: true }); };
@@ -64,6 +68,15 @@ try {
   const life = await page.locator('.counter[data-field="life"] .value').textContent();
   check(life === '10', `life after lock is ${life}, expected 10`);
   await coach('Start my turn');
+  // Card text opens the card's panel; tiles with art carry it packed in the page.
+  await page.locator('[data-zone="hand"] .tile[data-name="Consider"]').click();
+  await button('Card text', page.locator('.moves')).click();
+  const panel = await page.locator('.sheet h2').textContent();
+  check(panel === 'Consider', `card panel title: "${panel}"`);
+  await page.keyboard.press('Escape');
+  await button('Close', page.locator('.moves')).click();
+  const arts = await page.locator('.has-art img.tile-art').evaluateAll((imgs) => imgs.map((i) => i.getAttribute('src') ?? ''));
+  check(arts.every((src) => src.startsWith('data:image/webp')), 'a tile\'s art is not a packed WebP');
   await play('Consider');
   await coach('Resolve');
   await button('Confirm', page.locator('.choice')).click();
