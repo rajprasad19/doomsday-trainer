@@ -68,5 +68,7 @@ export function dealRandomSpot(deck: ParseResult, seed: number, opts: SpotOption
     const choices = shuffle(INTERACTION_IDS.filter((x) => x !== 'none'), rand);
     s.interaction = choices.slice(0, Math.floor(rand() * 3));
   }
+  s.oppHand = s.interaction.filter((i) => i !== 'none');
+  s.seed = seed;
   return { ok: true, state: s, code: codeFromSeed(seed) };
 }

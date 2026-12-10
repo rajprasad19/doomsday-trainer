@@ -33,11 +33,11 @@ describe('free moves', () => {
     expect(names(s1.zones.library)).toEqual(['C']);
   });
 
-  test('draw from empty library adds note', () => {
+  test('drawing past the end of the library loses', () => {
     const s = stateWith({ library: ['A'] });
     const s1 = reduce(s, { type: 'draw', n: 2 });
     expect(names(s1.zones.hand)).toEqual(['A']);
-    expect(s1.notes).toContain('Drew from an empty library');
+    expect(s1.outcome).toEqual({ result: 'lost', reason: 'You drew from an empty library.' });
   });
 
   test('tap/untap', () => {

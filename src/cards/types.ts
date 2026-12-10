@@ -16,6 +16,4 @@ export interface CardDef {
   tags: CardTag[];
   /** Colors of mana this card can produce (lands and mana sources). */
   produces?: ManaColor[];
-  /** Reserved for the v3 rules checker; always undefined in v1. */
-  effect?: undefined;
 }

@@ -1,4 +1,5 @@
 import type { ManaColor } from './cards/types';
+import { mulberry32 } from './rng';
 import { findInstance, type GameState, type Zone } from './state';
 
 export type Action =
@@ -8,10 +9,37 @@ export type Action =
   | { type: 'counter'; field: 'life' | 'storm'; delta: number }
   | { type: 'mana'; color: ManaColor; delta: number }
   | { type: 'emptyMana' }
+  /** Your turn begins: untap, empty the pool, reset storm (spells this turn), draw. */
+  | { type: 'startTurn' }
   /** Doomsday resolving: instance ids from library + graveyard, top card first. */
   | { type: 'lockPile'; pile: string[] };
 
-export const EMPTY_LIBRARY_NOTE = 'Drew from an empty library';
+export const LOST_EMPTY_LIBRARY = 'You drew from an empty library.';
+export const LOST_NO_LIFE = 'Your life reached 0.';
+
+/** A number in [0,1) from the state's seed; advances the seed. Mutates `s`. */
+export function nextRandom(s: GameState): number {
+  const rand = mulberry32(s.seed);
+  const x = rand();
+  s.seed = Math.floor(rand() * 0xffffffff) >>> 0;
+  return x;
+}
+
+/** Set a loss if life has reached 0. Mutates `s`. */
+export function checkOutcome(s: GameState): void {
+  if (!s.outcome && s.life <= 0) s.outcome = { result: 'lost', reason: LOST_NO_LIFE };
+}
+
+function drawCards(s: GameState, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const top = s.zones.library.shift();
+    if (!top) {
+      s.outcome ??= { result: 'lost', reason: LOST_EMPTY_LIBRARY };
+      return;
+    }
+    s.zones.hand.push(top);
+  }
+}
 
 /** How many cards the Doomsday pile must hold: five, or the whole pool if it is smaller. */
 export function pileRequirement(s: GameState): number {
@@ -20,7 +48,15 @@ export function pileRequirement(s: GameState): number {
 
 /** Pure: returns a new state and never touches `s`. Throws on an invalid action. */
 export function reduce(s: GameState, a: Action): GameState {
-  const next = structuredClone(s);
+  if (s.outcome) throw new Error('The game is over.');
+  // 'choose' (Task 3) is the one action allowed while a choice waits.
+  if (s.pending && (a.type as string) !== 'choose') throw new Error('Finish the current choice first.');
+  const next = apply(structuredClone(s), a);
+  checkOutcome(next);
+  return next;
+}
+
+function apply(next: GameState, a: Action): GameState {
   switch (a.type) {
     case 'move': {
       const found = findInstance(next, a.id);
@@ -33,17 +69,16 @@ export function reduce(s: GameState, a: Action): GameState {
       else dest.push(card);
       return next;
     }
-    case 'draw': {
-      for (let i = 0; i < (a.n ?? 1); i++) {
-        const top = next.zones.library.shift();
-        if (!top) {
-          if (!next.notes.includes(EMPTY_LIBRARY_NOTE)) next.notes.push(EMPTY_LIBRARY_NOTE);
-          break;
-        }
-        next.zones.hand.push(top);
-      }
+    case 'draw':
+      drawCards(next, a.n ?? 1);
       return next;
-    }
+    case 'startTurn':
+      for (const c of next.zones.battlefield) c.tapped = false;
+      for (const k of Object.keys(next.mana) as ManaColor[]) next.mana[k] = 0;
+      next.storm = 0;
+      next.step = 'main';
+      drawCards(next, 1);
+      return next;
     case 'tap': {
       const card = next.zones.battlefield.find((c) => c.id === a.id);
       if (!card) throw new Error(`No permanent with id ${a.id}`);

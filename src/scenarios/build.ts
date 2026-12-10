@@ -59,6 +59,8 @@ export function buildFromTemplate(t: ScenarioTemplate, deck: ParseResult, seed?:
     if (refMissing.length) hidden.push({ ref, missing: refMissing });
     else references.push(ref);
   }
+  s.oppHand = s.interaction.filter((i) => i !== 'none');
+  s.seed = seed ?? hashString(t.id);
   return { ok: true, state: s, references, hidden };
 }
 
