@@ -1,3 +1,4 @@
+import type { CardDef } from '../cards/types';
 import { INTERACTIONS } from '../interactions';
 import type { CardInstance, GameState, InteractionId } from '../state';
 import { spareMana } from './cost';
@@ -33,7 +34,7 @@ export function opponentOnStart(s: GameState): void {
 }
 
 /** Rules 3–6: you just cast the spell `spellId`. */
-export function opponentOnCast(s: GameState, spellId: string): void {
+export function opponentOnCast(s: GameState, spellId: string, extra: readonly CardDef[] = []): void {
   const spell = s.zones.stack.find((c) => c.id === spellId);
   if (!spell) return;
   const oracle = spell.name === ORACLE;
@@ -41,7 +42,7 @@ export function opponentOnCast(s: GameState, spellId: string): void {
   if (has(s, 'mindbreak') && s.storm >= 3) return respond(s, 'mindbreak', spell);
   if (has(s, 'force') && oracle && counterable) return respond(s, 'force', spell);
   if (has(s, 'counterspell') && oracle && counterable) return respond(s, 'counterspell', spell, ' They have two lands untapped.');
-  if (has(s, 'daze') && counterable && (oracle || spareMana(s) === 0)) return respond(s, 'daze', spell);
+  if (has(s, 'daze') && counterable && (oracle || spareMana(s, extra) === 0)) return respond(s, 'daze', spell);
 }
 
 /** Rules 7–8: a trigger of yours just went on the stack. */

@@ -127,7 +127,7 @@ function apply(next: GameState, a: Action, extra: readonly CardDef[]): GameState
       playLand(next, a.id, extra);
       return next;
     case 'choose':
-      applyChoice(next, a.picks);
+      applyChoice(next, a.picks, extra);
       return next;
     case 'lockPile':
       return lockPile(next, a.pile);

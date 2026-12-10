@@ -1,5 +1,6 @@
 import { drawCards, lockIn, nextRandom, pileRequirement } from '../actions';
 import { findCard } from '../cards/index';
+import type { CardDef } from '../cards/types';
 import { INTERACTIONS } from '../interactions';
 import type { CardInstance, GameState, InteractionId, Pending, Resolving } from '../state';
 import { autoPay, devotionToBlue } from './cost';
@@ -8,36 +9,36 @@ import { scriptFor, type Step } from './scripts';
 
 // Runs a resolving item's script one step at a time, pausing on choices.
 // Every function here mutates the state it is given: call them on the reducer's clone.
-// Card definitions here come from the built-in list only: pasted custom cards have no scripts.
+// `extra` holds a pasted list's custom cards: they have no scripts, but count for devotion, mana and searches.
 
 const PERMANENT_TYPES = new Set(['Creature', 'Artifact', 'Enchantment', 'Planeswalker', 'Land']);
 
 /** Start resolving the stack item `itemId` with the script `script` (a card name or trigger key). */
-export function startResolving(s: GameState, itemId: string, script: string, vars: Resolving['vars'] = {}): void {
+export function startResolving(s: GameState, itemId: string, script: string, vars: Resolving['vars'] = {}, extra: readonly CardDef[] = []): void {
   s.resolving = { itemId, script, pc: 0, vars };
-  continueResolving(s);
+  continueResolving(s, extra);
 }
 
 /** Run steps until the script ends, a choice is needed, or the game ends. */
-export function continueResolving(s: GameState): void {
+export function continueResolving(s: GameState, extra: readonly CardDef[] = []): void {
   const r = s.resolving;
   if (!r) return;
   const steps = scriptFor(r.script) ?? [];
   while (r.pc < steps.length && !s.pending && !s.outcome) {
     const step = steps[r.pc]!;
-    const ask = question(s, step);
+    const ask = question(s, step, extra);
     if (ask) {
       s.pending = ask;
       return;
     }
-    run(s, step);
+    run(s, step, extra);
     r.pc += 1;
   }
-  if (!s.pending) finishResolving(s);
+  if (!s.pending) finishResolving(s, extra);
 }
 
 /** Answer the pending choice, then carry on resolving. */
-export function applyChoice(s: GameState, picks: string[]): void {
+export function applyChoice(s: GameState, picks: string[], extra: readonly CardDef[] = []): void {
   const p = s.pending;
   const r = s.resolving;
   if (!p || !r) throw new Error('Nothing to choose.');
@@ -47,13 +48,13 @@ export function applyChoice(s: GameState, picks: string[]): void {
   }
   const step = (scriptFor(r.script) ?? [])[r.pc];
   if (!step) throw new Error('Nothing to choose.');
-  answer(s, step, picks);
+  answer(s, step, picks, extra);
   s.pending = undefined;
   r.pc += 1;
-  continueResolving(s);
+  continueResolving(s, extra);
 }
 
-function finishResolving(s: GameState): void {
+function finishResolving(s: GameState, extra: readonly CardDef[]): void {
   const r = s.resolving!;
   s.resolving = undefined;
   const i = s.zones.stack.findIndex((c) => c.id === r.itemId);
@@ -62,7 +63,7 @@ function finishResolving(s: GameState): void {
   if (!item || item.kind) return;
   const card: CardInstance = { id: item.id, name: item.name, tapped: false };
   if (item.flashback) return void s.zones.exile.push(card);
-  const permanent = findCard(item.name)?.types.some((t) => PERMANENT_TYPES.has(t)) ?? false;
+  const permanent = findCard(item.name, extra)?.types.some((t) => PERMANENT_TYPES.has(t)) ?? false;
   if (!permanent) return void s.zones.graveyard.push(card);
   enterBattlefield(s, card);
 }
@@ -84,19 +85,19 @@ export function entersTrigger(card: CardInstance): CardInstance | undefined {
 }
 
 /** Thassa's Oracle: X and the library size, read when the trigger resolves. */
-function oracleNumbers(s: GameState): { x: number; n: number } {
-  return { x: devotionToBlue(s), n: s.zones.library.length };
+function oracleNumbers(s: GameState, extra: readonly CardDef[]): { x: number; n: number } {
+  return { x: devotionToBlue(s, extra), n: s.zones.library.length };
 }
 
 const resolvingItem = (s: GameState) => s.zones.stack.find((c) => c.id === s.resolving?.itemId);
-const landCount = (s: GameState) => s.zones.battlefield.filter((c) => findCard(c.name)?.types.includes('Land')).length;
+const landCount = (s: GameState, extra: readonly CardDef[]) => s.zones.battlefield.filter((c) => findCard(c.name, extra)?.types.includes('Land')).length;
 const label = (i: InteractionId) => INTERACTIONS[i].label;
 
 /** Library cards a search step may find. */
-function searchable(s: GameState, step: Extract<Step, { op: 'search' }>): string[] {
+function searchable(s: GameState, step: Extract<Step, { op: 'search' }>, extra: readonly CardDef[]): string[] {
   const types = (s.resolving?.vars.types ?? []) as string[];
   const ok = (name: string) => {
-    const def = findCard(name);
+    const def = findCard(name, extra);
     if (step.find === 'sorcery') return def?.types.includes('Sorcery') ?? false;
     if (step.find === 'basicLand') return /\bBasic\b/.test(def?.subtypes ?? '') && (def?.types.includes('Land') ?? false);
     return types.some((t) => new RegExp(`\\b${t}\\b`).test(def?.subtypes ?? ''));
@@ -113,7 +114,7 @@ function searchPrompt(s: GameState, step: Extract<Step, { op: 'search' }>): stri
 }
 
 /** The choice a step needs right now, or undefined if it can run straight away. */
-function question(s: GameState, step: Step): Pending | undefined {
+function question(s: GameState, step: Step, extra: readonly CardDef[]): Pending | undefined {
   const top = (n: number) => s.zones.library.slice(0, n).map((c) => c.id);
   switch (step.op) {
     case 'surveil': {
@@ -137,8 +138,8 @@ function question(s: GameState, step: Step): Pending | undefined {
       return { kind: 'order', prompt: `Put ${n} card${n === 1 ? '' : 's'} from your hand on top of your library. The first one you pick goes on top.`, options: s.zones.hand.map((c) => c.id), min: n, max: n };
     }
     case 'search': {
-      if (step.maxLands !== undefined && landCount(s) > step.maxLands) return undefined;
-      const options = searchable(s, step);
+      if (step.maxLands !== undefined && landCount(s, extra) > step.maxLands) return undefined;
+      const options = searchable(s, step, extra);
       if (!options.length) return undefined;
       return { kind: 'pick', prompt: searchPrompt(s, step), options, min: 0, max: 1 };
     }
@@ -155,7 +156,7 @@ function question(s: GameState, step: Step): Pending | undefined {
       return { kind: 'pile', prompt: `Build your pile: pick ${need} cards from your library and graveyard, top card first.`, options, min: need, max: need };
     }
     case 'oracle': {
-      const { x, n } = oracleNumbers(s);
+      const { x, n } = oracleNumbers(s, extra);
       if (x === 0 || x >= n) return undefined;
       return { kind: 'pick', prompt: `Thassa's Oracle: devotion ${x}, ${n} cards in your library. Pick up to one to keep on top; the rest go to the bottom.`, options: s.zones.library.slice(0, x).map((c) => c.id), min: 0, max: 1 };
     }
@@ -180,7 +181,7 @@ function surveilPrompt(s: GameState, ids: string[]): string {
 }
 
 /** Run a step that needs no choice (or whose choice had nothing to choose from). */
-function run(s: GameState, step: Step): void {
+function run(s: GameState, step: Step, extra: readonly CardDef[]): void {
   switch (step.op) {
     case 'draw': drawCards(s, step.n); return;
     case 'loseLife': s.life -= step.n; return;
@@ -196,7 +197,7 @@ function run(s: GameState, step: Step): void {
     case 'discardOpp': s.log.push('Their hand had nothing to take.'); return;
     case 'search':
       // Nothing to find: you still searched, so you still shuffle (unless the search never happened).
-      if (step.maxLands === undefined || landCount(s) <= step.maxLands) shuffleLibrary(s);
+      if (step.maxLands === undefined || landCount(s, extra) <= step.maxLands) shuffleLibrary(s);
       return;
     case 'predict': drawCards(s, 1); return; // nothing anywhere to name: the draw still happens
     case 'counter': counter(s, step.exile ?? false); return;
@@ -231,7 +232,7 @@ function run(s: GameState, step: Step): void {
     }
     case 'doomsday': doomsday(s, []); return;
     case 'oracle': {
-      const { x, n } = oracleNumbers(s);
+      const { x, n } = oracleNumbers(s, extra);
       if (x >= n) s.outcome ??= { result: 'won', reason: `Thassa's Oracle: devotion ${x} ≥ ${n} cards in your library.` };
       return;
     }
@@ -272,7 +273,7 @@ function counter(s: GameState, exile: boolean): void {
   counterItem(s, target, exile);
 }
 
-function answer(s: GameState, step: Step, picks: string[]): void {
+function answer(s: GameState, step: Step, picks: string[], extra: readonly CardDef[]): void {
   const lib = s.zones.library;
   const take = (id: string) => lib.splice(lib.findIndex((c) => c.id === id), 1)[0]!;
   switch (step.op) {
@@ -333,7 +334,7 @@ function answer(s: GameState, step: Step, picks: string[]): void {
     case 'oppDaze': {
       const target = targetOf(s)!;
       if (picks[0] === 'yes') {
-        const pay = autoPay(s, { generic: 1, colored: [], phyrexian: [] }, { forCreature: false, phyrexianWithLife: false });
+        const pay = autoPay(s, { generic: 1, colored: [], phyrexian: [] }, { forCreature: false, phyrexianWithLife: false, extra });
         // Take only what paying changed: the runner holds on to s.resolving.
         if (pay.ok) return void Object.assign(s, { zones: pay.state.zones, mana: pay.state.mana });
         s.log.push("You couldn't pay {1}.");

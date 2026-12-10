@@ -90,7 +90,7 @@ export function cast(s: GameState, id: string, o: CastOpts, extra: readonly Card
   if (o.mode === 'flashback') item.flashback = true;
   s.zones.stack.push(item);
   s.storm += 1;
-  opponentOnCast(s, id);
+  opponentOnCast(s, id, extra);
 }
 
 function payAlternative(s: GameState, card: CardInstance, def: CardDef | undefined, o: CastOpts, extra: readonly CardDef[]): void {
@@ -152,7 +152,7 @@ export function activate(s: GameState, id: string, o: ActivateOpts, extra: reado
       sacrifice();
       const itemId = `${id}:fetch`;
       s.zones.stack.push({ id: itemId, name: `${p.name}: search`, tapped: false, kind: 'trigger', source: id, script: 'trigger: fetch' });
-      startResolving(s, itemId, 'trigger: fetch', { types: [m[1]!, m[2]!] });
+      startResolving(s, itemId, 'trigger: fetch', { types: [m[1]!, m[2]!] }, extra);
       return;
     }
   }
@@ -199,7 +199,7 @@ export function playLand(s: GameState, id: string, extra: readonly CardDef[] = [
   const trigger = entersTrigger(card);
   if (!trigger) return;
   s.zones.stack.push(trigger);
-  startResolving(s, trigger.id, trigger.script!);
+  startResolving(s, trigger.id, trigger.script!, {}, extra);
 }
 
 /** Resolve the top item of the stack. */
@@ -207,7 +207,7 @@ export function resolveTop(s: GameState, extra: readonly CardDef[] = []): void {
   const top = s.zones.stack[s.zones.stack.length - 1];
   if (!top) throw new Error('The stack is empty.');
   const key = scriptKey(top);
-  if (scriptFor(key)) return startResolving(s, top.id, key);
+  if (scriptFor(key)) return startResolving(s, top.id, key, {}, extra);
   s.zones.stack.pop();
   if (top.kind) return;
   const def = findCard(top.name, extra);
