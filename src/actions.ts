@@ -1,4 +1,5 @@
 import type { ManaColor } from './cards/types';
+import { landColors } from './engine/cost';
 import { mulberry32 } from './rng';
 import { findInstance, type GameState, type Zone } from './state';
 
@@ -11,6 +12,8 @@ export type Action =
   | { type: 'emptyMana' }
   /** Your turn begins: untap, empty the pool, reset storm (spells this turn), draw. */
   | { type: 'startTurn' }
+  /** Tap a mana source for one mana of `color`. */
+  | { type: 'activate'; id: string; ability: 'mana'; color: ManaColor }
   /** Doomsday resolving: instance ids from library + graveyard, top card first. */
   | { type: 'lockPile'; pile: string[] };
 
@@ -96,6 +99,15 @@ function apply(next: GameState, a: Action): GameState {
     }
     case 'emptyMana': {
       for (const k of Object.keys(next.mana) as ManaColor[]) next.mana[k] = 0;
+      return next;
+    }
+    case 'activate': {
+      const p = next.zones.battlefield.find((c) => c.id === a.id);
+      if (!p) throw new Error(`No permanent with id ${a.id}`);
+      if (p.tapped) throw new Error(`${p.name} is already tapped.`);
+      if (!landColors(p.name).includes(a.color)) throw new Error(`${p.name} can't make that colour.`);
+      p.tapped = true;
+      next.mana[a.color] += 1;
       return next;
     }
     case 'lockPile':
