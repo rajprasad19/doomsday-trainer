@@ -51,3 +51,13 @@ test('without a sorcery in the graveyard, Flow State takes one card and the s13 
 - [ ] **Step 5: Verify** `npm run typecheck && npm run build && npm run e2e`. Expected: clean, `smoke: ok`, `names: ok`.
 
 - [ ] **Step 6: Commit** `feat: add drill s13, Flow State's bonus`.
+
+## Rulings
+- Task 1: Ruling: the spec's line could not win, because Doomsday exiles the graveyard, so the
+  Thoughtseize never counts. Ponder is added to the hand and the second Lotus Petal to the pile
+  (difficulty 3); the negative test becomes "Flow State cast before Ponder takes one card". Cost
+  if wrong: the drill teaches a different line than the user approved; the user is asked before
+  merge.
+- Task 1: Ruling: s13 matched no drill group and fell into "Your drills". The "Brainstorm"
+  group becomes "Brainstorm and Flow State" and takes the `flow state` tag. Cost if wrong: a
+  group name the user may want different.

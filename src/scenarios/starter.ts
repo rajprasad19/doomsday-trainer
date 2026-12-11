@@ -1,6 +1,6 @@
 import type { ScenarioTemplate } from './types';
 
-// Twelve hand-written drills, built from the default list (Dimir Doomsday with Flow State).
+// Thirteen hand-written drills, built from the default list (Dimir Doomsday with Flow State).
 // Every line was traced by hand from lock-in to the Oracle trigger. Explanations
 // are original; for the theory behind them see https://ddft.wiki/ (linked in the app).
 
@@ -460,6 +460,41 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         "resolve",
         "cast Thassa's Oracle",
         "resolve",
+        "resolve",
+        "resolve",
+      ],
+    }],
+  },
+  {
+    id: 's13', title: "Flow State's bonus", difficulty: 3, tags: ['main phase', 'flow state'],
+    brief: 'Your main phase. You have played a land this turn. Ponder and Flow State are in hand, with three blue lands and a Lotus Petal untapped. You cast Thoughtseize last turn.',
+    hand: ['Ponder', 'Flow State'],
+    battlefield: [tapped(SEA), untapped(SEA), untapped(SEA), untapped('Island'), untapped('Lotus Petal')],
+    graveyard: ['Thoughtseize', 'Dark Ritual'], stack: ['Doomsday'],
+    life: 18, storm: 2, step: 'main', interaction: ['none'], notes: ['Land drop used this turn.'],
+    references: [{
+      pile: ['Lotus Petal', "Thassa's Oracle", 'Force of Will', 'Brainstorm', 'Daze'],
+      why: 'Doomsday exiles your graveyard, so last turn\'s Thoughtseize is gone and only Doomsday (an instant) is left. Cast Ponder first: a sorcery joins the instant, and Flow State then puts two of the top three into your hand. That is five mana with four sources, so Ponder draws the second Lotus Petal.',
+      line: [
+        '1. Lock in: life 18 → 9. Library 5. Thoughtseize and Dark Ritual are exiled; only Doomsday is in your graveyard.',
+        '2. Cast Ponder (Island). Keep Lotus Petal, Thassa\'s Oracle, Force of Will on top in that order. Draw Lotus Petal. Library 4.',
+        '3. Cast Lotus Petal.',
+        '4. Cast Flow State (Sea + Sea). Doomsday is an instant and Ponder a sorcery, so take Thassa\'s Oracle and Force of Will. Brainstorm goes to the bottom. Library 2.',
+        '5. Cast Thassa\'s Oracle (both Lotus Petals for blue). Devotion 2 ≥ 2. You win.',
+      ],
+      play: [
+        "pile Lotus Petal|Thassa's Oracle|Force of Will|Brainstorm|Daze",
+        "cast Ponder",
+        "resolve",
+        "choose Lotus Petal|Thassa's Oracle|Force of Will",
+        "cast Lotus Petal",
+        "resolve",
+        "cast Flow State",
+        "resolve",
+        "choose Thassa's Oracle|Force of Will",
+        "sac Lotus Petal U",
+        "sac Lotus Petal U",
+        "cast Thassa's Oracle",
         "resolve",
         "resolve",
       ],

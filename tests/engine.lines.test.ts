@@ -21,3 +21,9 @@ test('against Force of Will, casting the Oracle without Daze backup gets it coun
   const play = t.references[0]!.play!.filter((st) => st !== 'cast Daze alt');
   expect(() => playLine(t, play)).toThrow();
 });
+
+test("Doomsday exiles last turn's Thoughtseize: Flow State cast before Ponder takes only one card", () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's13')!;
+  const play = [t.references[0]!.play![0]!, 'cast Flow State', 'resolve', "choose Thassa's Oracle|Force of Will"];
+  expect(() => playLine(t, play)).toThrow('Pick between 1 and 1');
+});

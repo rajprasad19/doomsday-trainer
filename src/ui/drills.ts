@@ -18,7 +18,7 @@ export function resetDrillsState(): void {
 
 const GROUPS: { name: string; test: (tags: readonly string[]) => boolean }[] = [
   { name: 'Basics', test: (t) => t.includes('basics') || (t.includes('end step') && !t.some((x) => INTERACTION_TAGS.includes(x))) },
-  { name: 'Brainstorm', test: (t) => t.includes('brainstorm') },
+  { name: 'Brainstorm and Flow State', test: (t) => t.includes('brainstorm') || t.includes('flow state') },
   { name: 'Mana and life', test: (t) => ['life', 'lotus petal', 'LED'].some((x) => t.includes(x)) },
   { name: 'Against interaction', test: (t) => t.some((x) => INTERACTION_TAGS.includes(x)) },
 ];
