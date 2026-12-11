@@ -27,3 +27,17 @@ test("Doomsday exiles last turn's Thoughtseize: Flow State cast before Ponder ta
   const play = [t.references[0]!.play![0]!, 'cast Flow State', 'resolve', "choose Thassa's Oracle|Force of Will"];
   expect(() => playLine(t, play)).toThrow('Pick between 1 and 1');
 });
+
+test('s14: planning to take Oracle and Wraith together fails, Flow State takes one card', () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's14')!;
+  const play = ["pile Thassa's Oracle|Street Wraith|Daze|Brainstorm|Force of Will", 'cast Flow State', 'resolve', "choose Thassa's Oracle|Street Wraith"];
+  expect(() => playLine(t, play)).toThrow('Pick between 1 and 1');
+});
+
+test('s14: without Flow State, cycling both Wraiths to the Oracle does not win', () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's14')!;
+  // The best try without it: the second Wraith on top, then the Oracle. Library 3 > devotion 2.
+  const play = ["pile Street Wraith|Thassa's Oracle|Daze|Brainstorm|Force of Will", 'cycle Street Wraith', 'resolve', 'cycle Street Wraith', 'resolve',
+    'sac Lotus Petal U', 'sac Lotus Petal U', "cast Thassa's Oracle", 'resolve', 'resolve'];
+  expect(playLine(t, play).outcome?.result).not.toBe('won');
+});

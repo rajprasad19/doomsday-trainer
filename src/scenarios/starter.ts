@@ -1,6 +1,6 @@
 import type { ScenarioTemplate } from './types';
 
-// Thirteen hand-written drills, built from the default list (Dimir Doomsday with Flow State).
+// Fourteen hand-written drills, built from the default list (Dimir Doomsday with Flow State).
 // Every line was traced by hand from lock-in to the Oracle trigger. Explanations
 // are original; for the theory behind them see https://ddft.wiki/ (linked in the app).
 
@@ -492,6 +492,41 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         "cast Flow State",
         "resolve",
         "choose Thassa's Oracle|Force of Will",
+        "sac Lotus Petal U",
+        "sac Lotus Petal U",
+        "cast Thassa's Oracle",
+        "resolve",
+        "resolve",
+      ],
+    }],
+  },
+  {
+    id: 's14', title: 'Flow State, one card', difficulty: 2, tags: ['main phase', 'flow state'],
+    brief: 'Your main phase. You have played a land this turn. Earlier this turn you cast Ponder and Dark Ritual. Flow State and Street Wraith are in hand, with two Underground Seas and two Lotus Petals untapped.',
+    hand: ['Flow State', 'Street Wraith'],
+    battlefield: [tapped('Island'), tapped(SEA), untapped(SEA), untapped(SEA), untapped('Lotus Petal'), untapped('Lotus Petal')],
+    graveyard: ['Ponder', 'Dark Ritual'], stack: ['Doomsday'],
+    life: 20, storm: 3, step: 'main', interaction: ['none'], notes: ['Land drop used this turn.'],
+    references: [{
+      pile: ["Thassa's Oracle", 'Brainstorm', 'Daze', 'Street Wraith', 'Force of Will'],
+      why: 'Doomsday exiles Ponder and Dark Ritual, so only Doomsday (an instant) is in your graveyard and Flow State takes one card. Four mana pays for Flow State and the Oracle and nothing else, so the rest must be free: put the second Street Wraith fourth, just under the three cards Flow State sees, and it is your next draw. Taking the Wraith and putting the Oracle fourth works too.',
+      line: [
+        '1. Lock in: life 20 → 10. Library 5. Ponder and Dark Ritual are exiled; only Doomsday is in your graveyard.',
+        '2. Cast Flow State (Sea + Sea). No sorcery in your graveyard, so take one card: Thassa\'s Oracle. Brainstorm and Daze go to the bottom. Library 4.',
+        '3. Cycle Street Wraith (life 10 → 8). Draw the second Street Wraith. Library 3.',
+        '4. Cycle it (life 8 → 6). Draw Force of Will. Library 2.',
+        '5. Cast Thassa\'s Oracle (both Lotus Petals for blue). Devotion 2 ≥ 2. You win.',
+      ],
+      play: [
+        "pile Thassa's Oracle|Brainstorm|Daze|Street Wraith|Force of Will",
+        "cast Flow State",
+        "resolve",
+        "choose Thassa's Oracle",
+        "choose Brainstorm|Daze",
+        "cycle Street Wraith",
+        "resolve",
+        "cycle Street Wraith",
+        "resolve",
         "sac Lotus Petal U",
         "sac Lotus Petal U",
         "cast Thassa's Oracle",
