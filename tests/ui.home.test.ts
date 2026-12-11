@@ -38,7 +38,7 @@ describe('home', () => {
     store.setGrade('s01', 'got');
     boot(root, store);
     expect($('.next-drill').textContent).toContain('Oracle already in hand');
-    expect(root.textContent).toContain('1 of 12 done');
+    expect(root.textContent).toContain('1 of 13 done');
     expect(root.textContent).toContain('Dimir Doomsday with Flow State');
     expect(root.textContent).toContain('How a drill works');
   });
@@ -48,7 +48,7 @@ describe('home', () => {
     store.setGrade('s04', 'missed');
     boot(root, store);
     expect($('.next-drill').textContent).toContain('Low on life');
-    expect(root.textContent).toContain('12 of 12 done');
+    expect(root.textContent).toContain('13 of 13 done');
   });
 
   test('Start opens that drill', () => {
@@ -84,10 +84,11 @@ describe('all drills', () => {
 
   test('All drills groups by what they teach', () => {
     openDrills();
-    expect($$('.drill-group h2').map((e) => e.textContent)).toEqual(['Basics', 'Brainstorm', 'Mana and life', 'Against interaction']);
-    expect($$('.scenario-row')).toHaveLength(12);
+    expect($$('.drill-group h2').map((e) => e.textContent)).toEqual(['Basics', 'Brainstorm and Flow State', 'Mana and life', 'Against interaction']);
+    expect($$('.scenario-row')).toHaveLength(13);
     const group = (name: string) => $$('.drill-group').find((g) => g.querySelector('h2')!.textContent === name)!;
     expect(all(group('Basics'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s01', 's02']);
+    expect(all(group('Brainstorm and Flow State'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s03', 's13']);
     expect(all(group('Mana and life'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s04', 's05', 's06']);
     expect(all(group('Against interaction'), '.scenario-row')).toHaveLength(6);
   });
@@ -109,7 +110,7 @@ describe('all drills', () => {
     button('Missed').click();
     expect($$('.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s02']);
     button('All').click();
-    expect($$('.scenario-row')).toHaveLength(12);
+    expect($$('.scenario-row')).toHaveLength(13);
   });
 
   test('Flagged filter and flag marker', () => {
