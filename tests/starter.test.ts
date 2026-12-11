@@ -9,8 +9,8 @@ const deck = parseDecklist(DEFAULT_LIST_TEXT);
 // Answers the default list lacks a card for (none today); they are hidden, as for any list without the card.
 const HIDDEN_WITH_DEFAULT_LIST: Record<string, string[][]> = {};
 
-test('14 scenarios with unique ids s01…s14', () => {
-  expect(STARTER_SCENARIOS.map((s) => s.id)).toEqual(Array.from({ length: 14 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));
+test('15 scenarios with unique ids s01…s15', () => {
+  expect(STARTER_SCENARIOS.map((s) => s.id)).toEqual(Array.from({ length: 15 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));
 });
 
 describe.each(STARTER_SCENARIOS.map((s) => [s.id, s] as const))('%s', (_id, s) => {
