@@ -6,8 +6,8 @@ import { buildFromTemplate, validateTemplate } from '../src/scenarios/build';
 import { STARTER_SCENARIOS } from '../src/scenarios/starter';
 
 const deck = parseDecklist(DEFAULT_LIST_TEXT);
-// The default list has no Pact of Negation, so s09's second answer is hidden, as for any list without it.
-const HIDDEN_WITH_DEFAULT_LIST: Record<string, string[][]> = { s09: [['Pact of Negation']] };
+// Answers the default list lacks a card for (none today); they are hidden, as for any list without the card.
+const HIDDEN_WITH_DEFAULT_LIST: Record<string, string[][]> = {};
 
 test('14 scenarios with unique ids s01…s14', () => {
   expect(STARTER_SCENARIOS.map((s) => s.id)).toEqual(Array.from({ length: 14 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));

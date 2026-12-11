@@ -41,3 +41,13 @@ test('s14: without Flow State, cycling both Wraiths to the Oracle does not win',
     'sac Lotus Petal U', 'sac Lotus Petal U', "cast Thassa's Oracle", 'resolve', 'resolve'];
   expect(playLine(t, play).outcome?.result).not.toBe('won');
 });
+
+test('s09: with nothing to answer it, their Stifle stops the one Oracle trigger', () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's09')!;
+  const daze = t.references[1]!.play!;
+  // The Daze answer up to casting the Oracle, then let their Stifle resolve.
+  const play = [...daze.slice(0, daze.indexOf('cast Daze alt')), 'resolve'];
+  const s = playLine(t, play);
+  expect(s.zones.stack).toEqual([]);
+  expect(s.outcome?.result).not.toBe('won');
+});
