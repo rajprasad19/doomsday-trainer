@@ -7,7 +7,14 @@ import { buildFromTemplate } from '../src/scenarios/build';
 import type { ScenarioTemplate } from '../src/scenarios/types';
 import type { CardInstance, GameState, Zone } from '../src/state';
 
-const deck = parseDecklist(DEFAULT_LIST_TEXT);
+const stock = parseDecklist(DEFAULT_LIST_TEXT);
+
+/** The default list, plus one of each card a reference needs that the list lacks. */
+export function deckFor(t: ScenarioTemplate, pile: readonly string[]): ReturnType<typeof parseDecklist> {
+  const built = buildFromTemplate(t, stock, 1);
+  const missing = built.ok ? (built.hidden.find((h) => h.ref.pile === pile)?.missing ?? []) : [];
+  return missing.length ? parseDecklist(`${missing.map((n) => `1 ${n}`).join('\n')}\n${DEFAULT_LIST_TEXT}`) : stock;
+}
 
 /**
  * Play a reference line through the engine. Steps use card names, never ids:
@@ -19,7 +26,7 @@ const deck = parseDecklist(DEFAULT_LIST_TEXT);
  *   choose A|B | choose none | choose all | choose yes | choose shuffle
  * Each name maps to the first matching instance in the zone the verb reads.
  */
-export function playLine(t: ScenarioTemplate, steps: string[]): GameState {
+export function playLine(t: ScenarioTemplate, steps: string[], deck = stock): GameState {
   const built = buildFromTemplate(t, deck, 1);
   if (!built.ok) throw new Error(`${t.id} needs ${built.missing.join(', ')}`);
   let s = built.state;

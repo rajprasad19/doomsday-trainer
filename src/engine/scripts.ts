@@ -16,6 +16,13 @@ export type Step =
   | { op: 'scry'; n: number }
   /** Look at the top n; put them back in any order, or shuffle. */
   | { op: 'ponder'; n: number }
+  /**
+   * Look at the top n; `keep` of them go to your hand (`keepIfInstantAndSorcery` instead if your
+   * graveyard holds an instant card and a sorcery card). The rest wait for `bottomRest`.
+   */
+  | { op: 'dig'; n: number; keep: number; keepIfInstantAndSorcery: number }
+  /** The cards `dig` left go to the bottom in the order you pick (the last pick is the very bottom). */
+  | { op: 'bottomRest' }
   /** Put n cards from your hand on top; the first pick ends up on top. */
   | { op: 'putBack'; n: number }
   /**
@@ -57,6 +64,7 @@ const BY_NAME: Record<string, Step[]> = {
   Consider: [{ op: 'surveil', n: 1 }, draw(1)],
   Brainstorm: [draw(3), { op: 'putBack', n: 2 }],
   Ponder: [{ op: 'ponder', n: 3 }, draw(1)],
+  'Flow State': [{ op: 'dig', n: 3, keep: 1, keepIfInstantAndSorcery: 2 }, { op: 'bottomRest' }],
   Preordain: [{ op: 'scry', n: 2 }, draw(1)],
   Opt: [{ op: 'scry', n: 1 }, draw(1)],
   'Gitaxian Probe': [{ op: 'revealOpp' }, draw(1)],

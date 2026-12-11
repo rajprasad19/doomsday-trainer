@@ -147,10 +147,11 @@ test("a second real list (Esper Meandeck from doomsday.wiki) only lacks sideboar
 });
 
 describe('default list', () => {
-  test("is Turbo Meandeck by Monkeyscantcry: 3 Street Wraith, 1 Consider, 1 Island, no Swamp", () => {
+  test('is the mtgtop8 Flow State list: 4 Flow State, 3 Thoughtseize, 1 Swamp, no Cabal Ritual or Pact', () => {
     const r = parseDecklist(DEFAULT_LIST_TEXT);
     const count = (n: string) => r.main.find((e) => e.name === n)?.count ?? 0;
-    expect([count('Street Wraith'), count('Consider'), count('Island'), count('Swamp'), count('Pact of Negation')]).toEqual([3, 1, 1, 0, 1]);
+    expect(['Flow State', 'Thoughtseize', 'Street Wraith', 'Lotus Petal', 'Personal Tutor', 'Swamp', 'Undercity Sewers', 'Cabal Ritual', 'Pact of Negation'].map(count))
+      .toEqual([4, 3, 3, 2, 2, 1, 1, 0, 0]);
   });
 
   test('parses with 60 main, 15 side, no unknown, no errors', () => {

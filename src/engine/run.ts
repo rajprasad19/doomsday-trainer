@@ -132,6 +132,18 @@ function question(s: GameState, step: Step, extra: readonly CardDef[]): Pending 
       if (!options.length) return undefined;
       return { kind: 'order', prompt: `Put the top ${options.length} back in any order (tap them top first), or shuffle.`, options: [...options, 'shuffle'], min: 1, max: options.length };
     }
+    case 'dig': {
+      const options = top(step.n);
+      if (!options.length) return undefined;
+      const n = Math.min(instantAndSorcery(s, extra) ? step.keepIfInstantAndSorcery : step.keep, options.length);
+      const what = n === 1 ? 'one of them' : `${n} of them`;
+      return { kind: 'pick', prompt: `Look at the top ${options.length}. Put ${what} into your hand; the rest go to the bottom.`, options, min: n, max: n };
+    }
+    case 'bottomRest': {
+      const rest = digRest(s);
+      if (rest.length < 2) return undefined;
+      return { kind: 'order', prompt: `Put the other ${rest.length} on the bottom of your library in any order. The last one you pick goes to the very bottom.`, options: rest, min: rest.length, max: rest.length };
+    }
     case 'putBack': {
       const n = Math.min(step.n, s.zones.hand.length);
       if (!n) return undefined;
@@ -175,6 +187,18 @@ function question(s: GameState, step: Step, extra: readonly CardDef[]): Pending 
   }
 }
 
+/** Is there an instant card and a sorcery card in your graveyard? */
+function instantAndSorcery(s: GameState, extra: readonly CardDef[]): boolean {
+  const types = s.zones.graveyard.filter((c) => !c.kind).map((c) => findCard(c.name, extra)?.types ?? []);
+  return types.some((t) => t.includes('Instant')) && types.some((t) => t.includes('Sorcery'));
+}
+
+/** The cards a `dig` step left, still in the library. */
+function digRest(s: GameState): string[] {
+  const rest = (s.resolving?.vars.rest ?? []) as string[];
+  return rest.filter((id) => s.zones.library.some((c) => c.id === id));
+}
+
 function surveilPrompt(s: GameState, ids: string[]): string {
   const shown = ids.map((id) => s.zones.library.find((c) => c.id === id)!.name).join(', ');
   return `Surveil: ${shown} ${ids.length === 1 ? 'is' : 'are'} on top. Pick any to put in your graveyard, or keep ${ids.length === 1 ? 'it' : 'them'}.`;
@@ -191,6 +215,13 @@ function run(s: GameState, step: Step, extra: readonly CardDef[]): void {
       return;
     }
     case 'note': s.log.push(step.text); return;
+    // Reached only with nothing to look at.
+    case 'dig': s.resolving!.vars.rest = []; return;
+    case 'bottomRest': {
+      const lib = s.zones.library;
+      for (const id of digRest(s)) lib.push(...lib.splice(lib.findIndex((c) => c.id === id), 1));
+      return;
+    }
     case 'revealOpp':
       s.log.push(`Their hand: ${s.oppHand.length ? s.oppHand.map(label).join(', ') : 'nothing'}.`);
       return;
@@ -298,6 +329,14 @@ function answer(s: GameState, step: Step, picks: string[], extra: readonly CardD
       lib.unshift(...picks.map(take));
       return;
     }
+    case 'dig': {
+      s.zones.hand.push(...picks.map(take));
+      s.resolving!.vars.rest = s.pending!.options.filter((id) => !picks.includes(id));
+      return;
+    }
+    case 'bottomRest':
+      lib.push(...picks.map(take));
+      return;
     case 'putBack': {
       const hand = s.zones.hand;
       const cards = picks.map((id) => hand.splice(hand.findIndex((c) => c.id === id), 1)[0]!);
