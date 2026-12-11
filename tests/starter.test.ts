@@ -9,8 +9,8 @@ const deck = parseDecklist(DEFAULT_LIST_TEXT);
 // The default list has no Pact of Negation, so s09's second answer is hidden, as for any list without it.
 const HIDDEN_WITH_DEFAULT_LIST: Record<string, string[][]> = { s09: [['Pact of Negation']] };
 
-test('13 scenarios with unique ids s01…s13', () => {
-  expect(STARTER_SCENARIOS.map((s) => s.id)).toEqual(Array.from({ length: 13 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));
+test('14 scenarios with unique ids s01…s14', () => {
+  expect(STARTER_SCENARIOS.map((s) => s.id)).toEqual(Array.from({ length: 14 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));
 });
 
 describe.each(STARTER_SCENARIOS.map((s) => [s.id, s] as const))('%s', (_id, s) => {
