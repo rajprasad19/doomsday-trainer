@@ -88,9 +88,9 @@ describe('all drills', () => {
     expect($$('.scenario-row')).toHaveLength(15);
     const group = (name: string) => $$('.drill-group').find((g) => g.querySelector('h2')!.textContent === name)!;
     expect(all(group('Basics'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s01', 's02']);
-    expect(all(group('Brainstorm and Flow State'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s03', 's13', 's14', 's15']);
+    expect(all(group('Brainstorm and Flow State'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s03', 's13', 's14']);
     expect(all(group('Mana and life'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s04', 's05', 's06']);
-    expect(all(group('Against interaction'), '.scenario-row')).toHaveLength(6);
+    expect(all(group('Against interaction'), '.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s07', 's08', 's09', 's10', 's11', 's12', 's15']);
   });
 
   test('scenario needing a card the active list lacks shows unavailable', () => {

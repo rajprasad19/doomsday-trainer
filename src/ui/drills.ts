@@ -23,8 +23,13 @@ const GROUPS: { name: string; test: (tags: readonly string[]) => boolean }[] = [
   { name: 'Against interaction', test: (t) => t.some((x) => INTERACTION_TAGS.includes(x)) },
 ];
 
-/** Which group a drill is listed under: the first that matches, else "Your drills". */
+/**
+ * Which group a drill is listed under: "Against interaction" if it has any, whatever else it
+ * teaches; otherwise the first group that matches, else "Your drills".
+ */
 export function groupOf(t: ScenarioTemplate): string {
+  const against = GROUPS.find((g) => g.name === 'Against interaction')!;
+  if (against.test(t.tags)) return against.name;
   return GROUPS.find((g) => g.test(t.tags))?.name ?? 'Your drills';
 }
 
