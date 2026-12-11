@@ -51,3 +51,21 @@ test('s09: with nothing to answer it, their Stifle stops the one Oracle trigger'
   expect(s.zones.stack).toEqual([]);
   expect(s.outcome?.result).not.toBe('won');
 });
+
+test('s15: with the Oracle above Edge of Autumn you draw it too early and a card is left', () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's15')!;
+  const s = playLine(t, [
+    t.references[0]!.play![0]!, 'cast Flow State', 'resolve', 'choose Street Wraith', "choose Thassa's Oracle|Edge of Autumn",
+    'cycle Street Wraith', 'resolve', 'cycle Street Wraith', 'resolve', 'cycle Street Wraith', 'resolve',
+    'sac Lotus Petal U', "cast Thassa's Oracle", 'resolve', 'resolve', 'resolve',
+  ]);
+  expect(s.zones.library.map((c) => c.name)).toEqual(['Edge of Autumn']);
+  expect(s.outcome?.result).not.toBe('won');
+});
+
+test('s15: taking the Oracle with Flow State leaves nothing to draw with', () => {
+  const t = STARTER_SCENARIOS.find((x) => x.id === 's15')!;
+  const s = playLine(t, [t.references[0]!.play![0]!, 'cast Flow State', 'resolve', "choose Thassa's Oracle", 'choose Street Wraith|Edge of Autumn']);
+  expect(s.zones.hand.map((c) => c.name)).toEqual(["Thassa's Oracle"]);
+  expect(s.zones.library).toHaveLength(4);
+});

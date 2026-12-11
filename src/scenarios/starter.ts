@@ -1,6 +1,6 @@
 import type { ScenarioTemplate } from './types';
 
-// Fourteen hand-written drills, built from the default list (Dimir Doomsday with Flow State).
+// Fifteen hand-written drills, built from the default list (Dimir Doomsday with Flow State).
 // Every line was traced by hand from lock-in to the Oracle trigger. Explanations
 // are original; for the theory behind them see https://ddft.wiki/ (linked in the app).
 
@@ -531,6 +531,45 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         "sac Lotus Petal U",
         "sac Lotus Petal U",
         "cast Thassa's Oracle",
+        "resolve",
+        "resolve",
+      ],
+    }],
+  },
+  {
+    id: 's15', title: 'Flow State: Oracle to the bottom', difficulty: 3, tags: ['main phase', 'flow state', 'removal'],
+    brief: 'Your main phase. You have played a land this turn. Flow State is your only card, with three blue lands and a Lotus Petal untapped. The opponent holds Swords to Plowshares and will exile the Oracle with its trigger on the stack.',
+    hand: ['Flow State'],
+    battlefield: [tapped(SEA), untapped(SEA), untapped(SEA), untapped('Island'), untapped('Lotus Petal')],
+    graveyard: ['Dark Ritual'], stack: ['Doomsday'],
+    life: 20, storm: 2, step: 'main', interaction: ['removal'], notes: ['Land drop used this turn.'],
+    references: [{
+      pile: ["Thassa's Oracle", 'Street Wraith', 'Edge of Autumn', 'Street Wraith', 'Street Wraith'],
+      why: 'Against removal your devotion drops to 0, so you must draw your whole library, and every card but the last must draw the next. Flow State has to take a cycler (take the Oracle and you have nothing to draw with), so the Oracle goes among its three cards and, with "the rest on the bottom in any order", under everything else. The top three can be in any order, and two Wraiths with two Edges works too.',
+      line: [
+        '1. Lock in: life 20 → 10. Library 5. Only Doomsday is in your graveyard, so Flow State takes one card.',
+        '2. Cast Flow State (Sea + Island). Take Street Wraith. Put Edge of Autumn on the bottom, then Thassa\'s Oracle under it. Library 4: Wraith, Wraith, Edge, Oracle.',
+        '3. Cycle Street Wraith three times (life 10 → 4), drawing Wraith, Wraith, Edge of Autumn. Library 1.',
+        '4. Cycle Edge of Autumn, sacrificing the tapped Sea. Draw Thassa\'s Oracle. Library 0.',
+        '5. Cast Thassa\'s Oracle (Sea + Lotus Petal). They exile it in response to the trigger, so X = 0 ≥ 0 cards. You win.',
+      ],
+      play: [
+        "pile Thassa's Oracle|Street Wraith|Edge of Autumn|Street Wraith|Street Wraith",
+        "cast Flow State",
+        "resolve",
+        "choose Street Wraith",
+        "choose Edge of Autumn|Thassa's Oracle",
+        "cycle Street Wraith",
+        "resolve",
+        "cycle Street Wraith",
+        "resolve",
+        "cycle Street Wraith",
+        "resolve",
+        "cycle Edge of Autumn sac=Underground Sea",
+        "resolve",
+        "sac Lotus Petal U",
+        "cast Thassa's Oracle",
+        "resolve",
         "resolve",
         "resolve",
       ],
