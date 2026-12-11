@@ -1,6 +1,6 @@
 import type { ScenarioTemplate } from './types';
 
-// Twelve hand-written drills for Turbo Meandeck (the default list).
+// Twelve hand-written drills, built from the default list (Dimir Doomsday with Flow State).
 // Every line was traced by hand from lock-in to the Oracle trigger. Explanations
 // are original; for the theory behind them see https://ddft.wiki/ (linked in the app).
 

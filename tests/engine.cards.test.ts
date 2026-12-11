@@ -139,3 +139,45 @@ test('Undercity Sewers: "This land enters tapped. When this land enters, surveil
   expect(reduce(p, { type: 'playLand', id: id(p, 'hand', 'Island') }).zones.battlefield[0]!.tapped).toBe(false);
   expect(() => reduce(p, { type: 'playLand', id: id(p, 'hand', 'Ponder') })).toThrow('Only lands can be played.');
 });
+
+test('Flow State: "Look at the top three cards … Put one of them into your hand and the rest on the bottom … in any order."', () => {
+  const r = resolve('Flow State', { library: ['A', 'B', 'C', 'D', 'E'] });
+  expect(r.pending).toEqual(expect.objectContaining({ kind: 'pick', min: 1, max: 1 }));
+  expect(r.pending!.options.map((o) => r.zones.library.find((c) => c.id === o)!.name)).toEqual(['A', 'B', 'C']);
+  const kept = reduce(r, { type: 'choose', picks: [id(r, 'library', 'B')] });
+  expect(names(kept.zones.hand)).toEqual(['B']);
+  expect(kept.pending).toEqual(expect.objectContaining({ kind: 'order', min: 2, max: 2 }));
+  // The first card picked ends up higher; the last picked is the very bottom.
+  const done = reduce(kept, { type: 'choose', picks: [id(kept, 'library', 'C'), id(kept, 'library', 'A')] });
+  expect(names(done.zones.library)).toEqual(['D', 'E', 'C', 'A']);
+  expect(names(done.zones.graveyard)).toEqual(['Flow State']);
+});
+
+test('Flow State: "If there is an instant card and a sorcery card in your graveyard, instead put two of them into your hand"', () => {
+  const r = resolve('Flow State', { library: ['A', 'B', 'C', 'D'], graveyard: ['Dark Ritual', 'Ponder'] });
+  expect(r.pending).toEqual(expect.objectContaining({ kind: 'pick', min: 2, max: 2 }));
+  const kept = reduce(r, { type: 'choose', picks: [id(r, 'library', 'A'), id(r, 'library', 'C')] });
+  // One card left over: nothing to order.
+  expect(kept.pending).toBeUndefined();
+  expect(names(kept.zones.hand)).toEqual(['A', 'C']);
+  expect(names(kept.zones.library)).toEqual(['D', 'B']);
+  // Two instants and no sorcery: only one card.
+  const one = resolve('Flow State', { library: ['A', 'B', 'C'], graveyard: ['Dark Ritual', 'Brainstorm'] });
+  expect(one.pending).toEqual(expect.objectContaining({ min: 1, max: 1 }));
+});
+
+test('Flow State with fewer than three cards in the library looks at what is there', () => {
+  const r = resolve('Flow State', { library: ['A'], graveyard: ['Dark Ritual', 'Ponder'] });
+  expect(r.pending).toEqual(expect.objectContaining({ kind: 'pick', min: 1, max: 1 }));
+  const done = reduce(r, { type: 'choose', picks: [id(r, 'library', 'A')] });
+  expect(names(done.zones.hand)).toEqual(['A']);
+  expect(done.zones.library).toEqual([]);
+  const empty = resolve('Flow State', { library: [] });
+  expect(empty.pending).toBeUndefined();
+  expect(names(empty.zones.graveyard)).toEqual(['Flow State']);
+});
+
+test('Personal Tutor can find Flow State (a sorcery)', () => {
+  const r = resolve('Personal Tutor', { library: ['Island', 'Flow State', 'Doomsday'] });
+  expect(r.pending!.options.map((o) => r.zones.library.find((c) => c.id === o)!.name)).toEqual(['Flow State']);
+});

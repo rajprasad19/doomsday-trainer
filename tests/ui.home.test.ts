@@ -39,7 +39,7 @@ describe('home', () => {
     boot(root, store);
     expect($('.next-drill').textContent).toContain('Oracle already in hand');
     expect(root.textContent).toContain('1 of 12 done');
-    expect(root.textContent).toContain('Turbo Meandeck');
+    expect(root.textContent).toContain('Dimir Doomsday with Flow State');
     expect(root.textContent).toContain('How a drill works');
   });
 

@@ -57,6 +57,7 @@ export const CARD_DATA: CardDef[] = [
   // ── Card selection ───────────────────────────────────────────
   card('Brainstorm', '{U}', 1, ['Instant'], 'Draw three cards, then put two cards from your hand on top of your library in any order.', ['cantrip']),
   card('Ponder', '{U}', 1, ['Sorcery'], 'Look at the top three cards of your library, then put them back in any order. You may shuffle.\nDraw a card.', ['cantrip']),
+  card('Flow State', '{1}{U}', 2, ['Sorcery'], 'Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order. If there is an instant card and a sorcery card in your graveyard, instead put two of them into your hand and the rest on the bottom of your library in any order.', ['cantrip']),
   card('Consider', '{U}', 1, ['Instant'], 'Surveil 1.\nDraw a card. (To surveil 1, look at the top card of your library. You may put that card into your graveyard.)', ['cantrip']),
   card('Preordain', '{U}', 1, ['Sorcery'], 'Scry 2, then draw a card. (To scry 2, look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)', ['cantrip']),
   card('Sleight of Hand', '{U}', 1, ['Sorcery'], 'Look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your library.', ['cantrip']),

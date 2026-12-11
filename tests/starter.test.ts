@@ -6,6 +6,8 @@ import { buildFromTemplate, validateTemplate } from '../src/scenarios/build';
 import { STARTER_SCENARIOS } from '../src/scenarios/starter';
 
 const deck = parseDecklist(DEFAULT_LIST_TEXT);
+// The default list has no Pact of Negation, so s09's second answer is hidden, as for any list without it.
+const HIDDEN_WITH_DEFAULT_LIST: Record<string, string[][]> = { s09: [['Pact of Negation']] };
 
 test('12 scenarios with unique ids s01…s12', () => {
   expect(STARTER_SCENARIOS.map((s) => s.id)).toEqual(Array.from({ length: 12 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));
@@ -17,11 +19,12 @@ describe.each(STARTER_SCENARIOS.map((s) => [s.id, s] as const))('%s', (_id, s) =
     expect(r.ok ? [] : r.errors).toEqual([]);
   });
 
-  test('builds ok against the default list with zero hidden references', () => {
+  test('builds ok against the default list, hiding only the answers it lacks cards for', () => {
     const r = buildFromTemplate(s, deck);
     if (!r.ok) throw new Error(`missing ${r.missing.join(', ')}`);
-    expect(r.hidden).toEqual([]);
-    expect(r.references).toHaveLength(s.references.length);
+    const hidden = HIDDEN_WITH_DEFAULT_LIST[s.id] ?? [];
+    expect(r.hidden.map((h) => h.missing)).toEqual(hidden);
+    expect(r.references).toHaveLength(s.references.length - hidden.length);
   });
 
   test('each reference pile length equals pileRequirement after Doomsday', () => {

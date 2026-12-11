@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest';
 import { STARTER_SCENARIOS } from '../src/scenarios/starter';
-import { playLine } from './lines';
+import { deckFor, playLine } from './lines';
 
 for (const t of STARTER_SCENARIOS) for (const [i, r] of t.references.entries()) {
+  // An answer the default list lacks a card for is played with that card added.
   test(`${t.id} answer ${i + 1} wins against the opponent's rules`, () => {
     expect(r.play, 'reference answer needs a play line').toBeDefined();
-    expect(playLine(t, r.play!).outcome).toEqual(expect.objectContaining({ result: 'won' }));
+    expect(playLine(t, r.play!, deckFor(t, r.pile)).outcome).toEqual(expect.objectContaining({ result: 'won' }));
   });
 }
 
