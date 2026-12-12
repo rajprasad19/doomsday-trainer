@@ -1,6 +1,8 @@
 {
   "object": "card",
   "name": "Doomsday",
+  "oracle_id": "dd-oracle",
+  "set_name": "Mirage Reprint Set",
   "artist": "Adrian Smith",
   "image_uris": {
     "normal": "https://cards.scryfall.io/normal/front/a/b/doomsday.jpg?1",
