@@ -83,3 +83,10 @@
 ### After merge
 - Watch the Card art run. On a contrast failure, download the uploaded files, tune the tints in a follow-up PR, and run the workflow again.
 - Once the run is green, pull, build, screenshot home, a drill and Check in light and dark at 390, republish the artifact, and report.
+
+## Rulings made while building
+- **`--felt-gold` added.** The table's gold text (log lines, devotion) was a hard-coded colour. It is now a `.mat` variable, so the contrast test checks it too. If this is wrong, the cost is one variable.
+- **`--accent` checked on the page.** Links and accent text sit on the page background as well, so they get the same AA check as ink and muted text. Cost if wrong: the tint might end up a little higher than it needs to be.
+- **The contrast test dedupes colours before checking.** This takes it from about 7 s to about 20 ms and gives the same answer.
+- **The workflow keeps the last committed background when a fetch fails.** The CLI writes no file on a failed background fetch, and committing that would delete a background that worked. The workflow restores the committed file instead, and only `git add`s the background when it exists. Cost if wrong: a broken background has to be removed by hand.
+- **Final review was a self-review**, with no fresh reviewer, in keeping with "don't spawn agents unless asked". It is weaker than a fresh pair of eyes.
