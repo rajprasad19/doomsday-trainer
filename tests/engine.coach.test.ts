@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { reduce } from '../src/actions';
-import { coach, mainMoves } from '../src/engine/coach';
+import { anywayMoves, coach, mainMoves, noWinLeft } from '../src/engine/coach';
 import type { GameState } from '../src/state';
 import { stateWith } from './helpers';
 
@@ -34,11 +34,11 @@ test('4. Doomsday on the stack, pile not locked', () => {
 });
 
 test('5. anything else on the stack: Resolve it', () => {
-  expect(coach(stateWith({ stack: ['Consider'] }, { pileLocked: true }))).toEqual({ text: 'Resolve Consider.', button: { label: 'Resolve', kind: 'resolve' } });
+  expect(coach(stateWith({ stack: ['Consider'], library: [ORACLE] }, { pileLocked: true }))).toEqual({ text: 'Resolve Consider.', button: { label: 'Resolve', kind: 'resolve' } });
 });
 
 test("6. pile locked at the opponent's end step: start your turn", () => {
-  expect(coach(stateWith({ library: ['A'] }, { pileLocked: true, step: 'oppEnd' }))).toEqual({
+  expect(coach(stateWith({ library: [ORACLE] }, { pileLocked: true, step: 'oppEnd' }))).toEqual({
     text: 'Start your turn: untap, then draw.', button: { label: 'Start my turn', kind: 'startTurn' },
   });
 });
@@ -53,8 +53,8 @@ test('7. Oracle castable and the library small enough: cast it to win', () => {
 });
 
 test('8. otherwise: library and the devotion the Oracle will see', () => {
-  expect(coach(stateWith({ library: ['A', 'B', 'C', 'D'] }, { pileLocked: true })).text).toBe('Library 4 · devotion 2. Get 4 down to 2 or less.');
-  expect(coach(stateWith({ library: ['A', 'B', 'C', 'D', 'E'], battlefield: [ORACLE] }, { pileLocked: true })).text).toBe('Library 5 · devotion 4. Get 5 down to 4 or less.');
+  expect(coach(stateWith({ library: ['A', 'B', 'C', ORACLE] }, { pileLocked: true })).text).toBe('Library 4 · devotion 2. Get 4 down to 2 or less.');
+  expect(coach(stateWith({ library: ['A', 'B', 'C', 'D', ORACLE], battlefield: [ORACLE] }, { pileLocked: true })).text).toBe('Library 5 · devotion 4. Get 5 down to 4 or less.');
 });
 
 // ── mainMoves(): one test per move type ──
@@ -82,10 +82,13 @@ test('a payable cantrip: Cast ({U})', () => {
 test('Force of Will offers its free cost; it needs a card to exile', () => {
   const s = stateWith({ hand: ['Force of Will', 'Brainstorm'], stack: ['Ponder'] });
   const moves = mainMoves(s, id(s, 'hand', 'Force of Will'));
-  expect(moves.map((m) => m.label)).toEqual(['Cast free (exile a blue card, 1 life)', 'Cast anyway']);
+  expect(moves.map((m) => m.label)).toEqual(['Cast free (exile a blue card, 1 life)']);
   expect(moves[0]).toEqual(expect.objectContaining({ needs: 'exile', primary: true }));
   expect(moves[0]!.action).toEqual(expect.objectContaining({ mode: 'alt', targetId: id(s, 'stack', 'Ponder') }));
-  expect(moves[1]!.warn).toMatch('Not enough mana');
+  const anyway = anywayMoves(s, id(s, 'hand', 'Force of Will'));
+  expect(anyway.map((m) => m.label)).toEqual(['Cast anyway']);
+  expect(anyway[0]!.warn).toMatch('Not enough mana');
+  expect(anyway[0]!.action).toEqual(expect.objectContaining({ force: true, targetId: id(s, 'stack', 'Ponder') }));
 });
 
 test('Daze offers "Cast free (return an Island)"; Probe offers "Cast for 2 life"', () => {
@@ -97,7 +100,8 @@ test('Daze offers "Cast free (return an Island)"; Probe offers "Cast for 2 life"
 
 test('Street Wraith: cycling first, casting it is a wasted 5 mana', () => {
   const s = stateWith({ hand: ['Street Wraith', 'Edge of Autumn'] });
-  expect(labels(s, 'hand', 'Street Wraith')).toEqual(['Cycle (2 life)', 'Cast anyway']);
+  expect(labels(s, 'hand', 'Street Wraith')).toEqual(['Cycle (2 life)']);
+  expect(anywayMoves(s, id(s, 'hand', 'Street Wraith')).map((m) => m.label)).toEqual(['Cast anyway']);
   const edge = mainMoves(s, id(s, 'hand', 'Edge of Autumn'));
   expect(edge[0]).toEqual(expect.objectContaining({ label: 'Cycle (sacrifice a land)', needs: 'land' }));
 });
@@ -109,9 +113,10 @@ test('Lotus Petal and LED on the battlefield: mana moves that need a colour', ()
   expect(labels(s, 'battlefield', 'Polluted Delta')).toEqual(['Crack (1 life)']);
 });
 
-test('an unpayable Oracle: Cast anyway, with a warning and force', () => {
+test('an unpayable Oracle: no main move; Cast anyway, with a warning and force, is set apart', () => {
   const s = stateWith({ hand: [ORACLE], battlefield: ['Island'] });
-  const [m] = mainMoves(s, id(s, 'hand', ORACLE));
+  expect(mainMoves(s, id(s, 'hand', ORACLE))).toEqual([]);
+  const [m] = anywayMoves(s, id(s, 'hand', ORACLE));
   expect(m!.label).toBe('Cast anyway');
   expect(m!.warn).toBe('Not enough mana: you need 1 more.');
   expect(m!.action).toEqual(expect.objectContaining({ type: 'cast', force: true }));
@@ -127,4 +132,78 @@ test('no moves while a choice waits, or for a card with nothing to do', () => {
   expect(mainMoves(s, id(s, 'hand', 'Island'))).toEqual([]);
   const t = stateWith({ library: ['A'] });
   expect(mainMoves(t, id(t, 'library', 'A'))).toEqual([]);
+});
+
+test('Deep Analysis with no mana: Flashback anyway is set apart', () => {
+  const s = stateWith({ graveyard: ['Deep Analysis'] });
+  expect(mainMoves(s, id(s, 'graveyard', 'Deep Analysis'))).toEqual([]);
+  expect(anywayMoves(s, id(s, 'graveyard', 'Deep Analysis'))).toEqual([expect.objectContaining({ label: 'Flashback anyway', warn: expect.stringContaining('Not enough mana') })]);
+});
+
+test('no anyway moves for a card you can cast', () => {
+  const s = stateWith({ hand: [ORACLE], battlefield: ['Island', 'Island'] });
+  expect(anywayMoves(s, id(s, 'hand', ORACLE))).toEqual([]);
+});
+
+// ── Lotus Petal: the cast that sacrifices it ──
+const s13 = () => {
+  const s = stateWith({ hand: [ORACLE], battlefield: ['Underground Sea', 'Island', 'Lotus Petal', 'Lotus Petal'], library: ['Brainstorm', 'Daze'] }, { pileLocked: true });
+  for (const c of s.zones.battlefield) if (c.name !== 'Lotus Petal') c.tapped = true;
+  return s;
+};
+
+test('the Oracle, payable only with Petals: "Cast (sacrifice 2 Lotus Petals)" is the main move', () => {
+  const s = s13();
+  const [m, ...rest] = mainMoves(s, id(s, 'hand', ORACLE));
+  expect(rest).toEqual([]);
+  expect(m).toEqual(expect.objectContaining({ label: 'Cast (sacrifice 2 Lotus Petals)', primary: true }));
+  expect(m!.action).toEqual(expect.objectContaining({ type: 'cast', petals: [expect.objectContaining({ color: 'U' }), expect.objectContaining({ color: 'U' })] }));
+  expect(m!.action).not.toHaveProperty('force');
+});
+
+test('one Petal: "Cast (sacrifice Lotus Petal)"', () => {
+  const s = stateWith({ hand: [ORACLE], battlefield: ['Island', 'Lotus Petal'] }, { pileLocked: true });
+  expect(labels(s, 'hand', ORACLE)).toEqual(['Cast (sacrifice Lotus Petal)']);
+});
+
+test('the banner counts Petal mana: "Cast Thassa\'s Oracle to win."', () => {
+  expect(coach(s13()).text).toBe("Cast Thassa's Oracle to win.");
+});
+
+// ── No win left ──
+const lost15 = () => stateWith({
+  graveyard: ['Doomsday', 'Flow State', ORACLE],
+  library: ['Street Wraith', 'Street Wraith', 'Edge of Autumn', 'Street Wraith'],
+  battlefield: ['Underground Sea', 'Island', 'Lotus Petal'],
+}, { pileLocked: true });
+
+test("noWinLeft: no card that wins in hand, library or on the stack", () => {
+  expect(noWinLeft(lost15())).toBe(true);
+});
+
+test('noWinLeft is false while a win is reachable', () => {
+  expect(noWinLeft(stateWith({ library: ['A', ORACLE] }, { pileLocked: true }))).toBe(false);
+  expect(noWinLeft(stateWith({ hand: [ORACLE] }, { pileLocked: true }))).toBe(false);
+  expect(noWinLeft(stateWith({ stack: [ORACLE] }, { pileLocked: true }))).toBe(false);
+  expect(noWinLeft(stateWith({ battlefield: ['Jace, Wielder of Mysteries'] }, { pileLocked: true }))).toBe(false);
+  expect(noWinLeft(stateWith({ library: ['A'] }))).toBe(false); // before lock-in
+  expect(noWinLeft({ ...lost15(), outcome: { result: 'lost', reason: 'x' } })).toBe(false);
+});
+
+test("noWinLeft: the Oracle's trigger on the stack still counts; once it misses, the Oracle doesn't", () => {
+  const s = stateWith({ hand: [ORACLE], battlefield: ['Island', 'Island'], library: ['A', 'B', 'C', 'D'] }, { pileLocked: true });
+  const onStack = reduce(reduce(s, { type: 'cast', id: id(s, 'hand', ORACLE) }), { type: 'resolveTop' });
+  expect(onStack.zones.stack.map((c) => c.name)).toEqual([`${ORACLE} trigger`]);
+  expect(noWinLeft(onStack)).toBe(false);
+  let missed = reduce(onStack, { type: 'resolveTop' });
+  while (missed.pending) missed = reduce(missed, { type: 'choose', picks: missed.pending.options.slice(0, missed.pending.min) });
+  expect(missed.outcome).toBeUndefined();
+  expect(noWinLeft(missed)).toBe(true);
+});
+
+test("the banner when no win is left, with Check", () => {
+  expect(coach(lost15())).toEqual({
+    text: "You can't win from here: no card that wins is left in your hand, library or on the stack.",
+    button: { label: 'Check', kind: 'check' },
+  });
 });

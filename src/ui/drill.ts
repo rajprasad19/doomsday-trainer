@@ -88,7 +88,6 @@ export function renderDrill(root: HTMLElement, app: App): void {
     onclick: () => {
       if (b.kind === 'check') { ui.checking = true; rerender(); }
       else if (b.kind === 'startTurn') act({ type: 'startTurn' });
-      else if (b.kind === 'draw') act({ type: 'draw' });
       else act({ type: 'resolveTop' });
     },
   }, b.label);
