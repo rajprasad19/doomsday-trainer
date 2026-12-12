@@ -30,6 +30,15 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
+/* Doomsday's art behind every page, under the page colour; fixed, so it stays put while you scroll.
+   Without the art (--doomsday-art unset) this is the flat page colour. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(color-mix(in srgb, var(--bg) var(--art-tint-page), transparent) 0 0),
+    var(--doomsday-art, none) center / cover no-repeat,
+    var(--bg);
+}
 #app { max-width: 1100px; margin: 0 auto; padding: 0 12px 32px; }
 h1 { font-size: 1.35rem; margin: 0; line-height: 1.2; }
 h2 { font-size: 1.1rem; margin: 0 0 8px; }
@@ -128,7 +137,11 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .notes li { color: var(--warn); }
 .mat {
   --felt: #1f2b36; --felt-ink: #e9eef2; --felt-muted: #a9b8c4; --felt-gold: #f0c26a; --felt-line: #34485a;
-  background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.07), transparent 70%), var(--felt);
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.07), transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--felt) var(--art-tint-mat), transparent) 0 0),
+    var(--doomsday-art, none) center / cover no-repeat,
+    var(--felt);
   color: var(--felt-ink); border-radius: 14px; padding: 10px; padding-bottom: 76px;
   max-width: 720px; margin: 0 auto; position: relative;
 }
