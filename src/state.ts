@@ -50,6 +50,13 @@ export interface GameState {
   seed: number;
   /** What happened, newest last (opponent responses, by-hand reminders). */
   log: string[];
+  /** Tools used that skip the rules (Cast anyway, Add mana, moving a card by hand…), oldest first. */
+  overrides?: string[];
+}
+
+/** Note a tool that skips the rules; Check shows these. Mutates `s`. */
+export function markOverride(s: GameState, line: string): void {
+  (s.overrides ??= []).push(line);
 }
 
 export const ZONES: Zone[] = ['stack', 'battlefield', 'hand', 'graveyard', 'exile', 'library'];

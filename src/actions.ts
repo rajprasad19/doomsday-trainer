@@ -2,7 +2,7 @@ import type { CardDef, ManaColor } from './cards/types';
 import { activate, cast, playLand, resolveTop, type Ability, type CastMode } from './engine/play';
 import { applyChoice } from './engine/run';
 import { mulberry32 } from './rng';
-import { findInstance, type GameState, type Zone } from './state';
+import { findInstance, markOverride, type GameState, type Zone } from './state';
 
 export type Action =
   | { type: 'move'; id: string; to: Zone; at?: 'top' | 'bottom' }
@@ -40,6 +40,11 @@ export function nextRandom(s: GameState): number {
 export function checkOutcome(s: GameState): void {
   if (!s.outcome && s.life <= 0) s.outcome = { result: 'lost', reason: LOST_NO_LIFE };
 }
+
+const PLACE: Record<Zone, string> = {
+  hand: 'your hand', battlefield: 'the battlefield', stack: 'the stack', graveyard: 'your graveyard',
+  exile: 'exile', library: 'the top of your library',
+};
 
 /** Draw n; drawing from an empty library loses. Mutates `s`. */
 export function drawCards(s: GameState, n: number): void {
@@ -79,10 +84,12 @@ function apply(next: GameState, a: Action, extra: readonly CardDef[]): GameState
       const toTop = a.to === 'library' ? a.at !== 'bottom' : a.at === 'top';
       if (a.to === 'library' && toTop) dest.unshift(card);
       else dest.push(card);
+      markOverride(next, `Moved ${card.name} to ${a.to === 'library' && !toTop ? 'the bottom of your library' : PLACE[a.to]}.`);
       return next;
     }
     case 'draw':
       drawCards(next, a.n ?? 1);
+      markOverride(next, (a.n ?? 1) === 1 ? 'Drew a card.' : `Drew ${a.n} cards.`);
       return next;
     case 'startTurn':
       for (const c of next.zones.battlefield) c.tapped = false;
@@ -94,16 +101,23 @@ function apply(next: GameState, a: Action, extra: readonly CardDef[]): GameState
     case 'tap': {
       const card = next.zones.battlefield.find((c) => c.id === a.id);
       if (!card) throw new Error(`No permanent with id ${a.id}`);
+      if (card.tapped && !a.tapped) markOverride(next, `Untapped ${card.name}.`);
       card.tapped = a.tapped;
       return next;
     }
     case 'counter': {
-      if (a.field === 'life') next.life += a.delta;
-      else next.storm = Math.max(0, next.storm + a.delta);
+      if (a.field === 'life') {
+        next.life += a.delta;
+        if (a.delta > 0) markOverride(next, 'Raised your life.');
+      } else {
+        next.storm = Math.max(0, next.storm + a.delta);
+        if (a.delta !== 0) markOverride(next, 'Changed storm.');
+      }
       return next;
     }
     case 'mana': {
       next.mana[a.color] = Math.max(0, next.mana[a.color] + a.delta);
+      if (a.delta > 0) markOverride(next, `Added ${a.color} mana.`);
       return next;
     }
     case 'emptyMana': {

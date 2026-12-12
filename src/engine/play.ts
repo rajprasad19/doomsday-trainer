@@ -1,6 +1,6 @@
 import { findCard } from '../cards/index';
 import type { CardDef, ManaColor } from '../cards/types';
-import type { CardInstance, GameState } from '../state';
+import { markOverride, type CardInstance, type GameState } from '../state';
 import { autoPay, landColors, parseCost } from './cost';
 import { opponentOnCast } from './opponent';
 import { enterBattlefield, entersTrigger, startResolving } from './run';
@@ -71,6 +71,10 @@ export function cast(s: GameState, id: string, o: CastOpts, extra: readonly Card
   const card = s.zones[from][idx]!;
   const def = findCard(card.name, extra);
   if (!o.force && !check.ok) throw new Error(check.problems[0]);
+  if (o.force && !check.ok) {
+    const verb = o.mode === 'flashback' ? 'Flashed back' : 'Cast';
+    markOverride(s, `${verb} ${card.name} without paying for it: ${check.problems[0]}`);
+  }
 
   let uncounterable = false;
   if (o.mode === 'alt') payAlternative(s, card, def, o, extra);
