@@ -20,8 +20,8 @@
   --bad: light-dark(#a42828, #ff8f8f);
   --radius: 10px;
   /* How strongly the page and table colours cover the Doomsday art: tests/background.contrast.test.ts keeps all text at AA. */
-  --art-tint-page: 80%;
-  --art-tint-mat: 75%;
+  --art-tint-page: 84%;
+  --art-tint-mat: 90%;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
