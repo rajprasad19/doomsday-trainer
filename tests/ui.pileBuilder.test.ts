@@ -26,7 +26,8 @@ test('the sheet opens on the pile: no heading, no five-card hint', () => {
   expect(all(host, 'h2')).toHaveLength(0);
   expect(host.textContent).not.toContain('Card 1 is the top');
   expect(host.textContent).not.toContain('Pick five cards');
-  expect(one(host, 'h3').textContent).toBe('Pile 0/5');
+  // The banner can sit under the sheet on a short phone, so the list says which end is the top.
+  expect(one(host, 'h3').textContent).toBe('Pile 0/5, top card first');
 });
 
 test('Lock in sits in its own row, which CSS pins', () => {

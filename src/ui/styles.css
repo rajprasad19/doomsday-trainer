@@ -200,6 +200,8 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .check .mark { text-align: center; font-weight: 800; }
 .check .ref-row.match .mark { color: var(--good); }
 .pile-builder .pile-columns { display: grid; gap: 12px; }
+/* Lock in stays at the bottom of the sheet while the pool scrolls behind it. */
+.pile-builder .lock-row { position: sticky; bottom: -12px; margin-bottom: -12px; padding: 8px 0 12px; background: var(--panel); border-top: 1px solid var(--line); }
 @media (min-width: 700px) { .pile-builder .pile-columns { grid-template-columns: 1fr 1fr; } }
 .pile-slots { display: grid; gap: 6px; }
 .pile-slots li { display: grid; grid-template-columns: 2ch 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 8px; }

@@ -41,3 +41,13 @@
   - no pool chip at 5/5;
   - the last pool chip can be scrolled into view above the pinned row and tapped.
 - [ ] Watch it fail on the current CSS, then pass. Run the full test suite, typecheck, build and e2e. Commit.
+
+## Rulings made while building
+- The pile heading reads "Pile 0/5, top card first", not "Pile 0/5" as the spec said. At 360 × 640
+  the sheet covers the banner: it hides "first." in s13, and the whole banner in s15, whose title
+  wraps to two lines. With the sheet's hint gone, nothing on screen said which end of the list
+  is the top. Three words on the list's own heading restore that without repeating the whole
+  instruction. Cost if wrong: a short repeat of the banner on tall screens.
+- The pinned row uses `bottom: -12px` with a matching negative margin, so it sits flush with the
+  sheet's bottom edge instead of 12 px above it with chips showing underneath.
+- Final review: a self-review, since no reviewer agent was asked for.

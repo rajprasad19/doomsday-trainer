@@ -69,7 +69,7 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
     host.replaceChildren(
       ...(need < 5 ? [h('p', { class: 'hint' }, `Only ${need} card${need === 1 ? '' : 's'} left to choose from: they all go in the pile.`)] : []),
       h('div', { class: 'pile-columns' },
-        h('div', {}, h('h3', {}, `Pile ${picked.length}/${need}`),
+        h('div', {}, h('h3', {}, `Pile ${picked.length}/${need}, top card first`),
           picked.length ? h('ol', { class: 'pile-slots' }, slots) : h('p', { class: 'empty' }, 'Tap a card name to add it.')),
         full
           ? h('p', { class: 'hint pool-full' }, `All ${need} picked. Tap ✕ on a card to swap it.`)

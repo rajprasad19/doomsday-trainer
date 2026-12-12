@@ -3,6 +3,8 @@
 // - s15 played wrong (Flow State takes the Oracle): the banner says you can't win, and Check is the main button.
 // - The More panel opens fully inside the screen, with and without a button in the bar's middle.
 // - A win after "Add mana" is headed "Won, but not by the rules".
+// - The pile builder at 390x844, 360x844 and 360x640: Lock in is in view at 0/5 and 5/5,
+//   the last chip can be reached above it, and the full pile hides the pool.
 // Fails on any console error.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -101,6 +103,39 @@ try {
     check((await page.locator('.check .overrides li').allTextContents()).join('|') === 'Added U mana.', at('s01: overrides list'));
     await page.close();
   }
+
+  // The pile builder: Lock in stays in view, and the full pile hides the pool.
+  for (const [width, height] of [[390, 844], [360, 844], [360, 640]]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    last = page;
+    page.on('pageerror', (e) => problems.push(`${width}x${height}: page error: ${e.message}`));
+    await page.route('https://cards.scryfall.io/**', (r) => r.abort());
+    const at = (msg) => `${width}x${height}: ${msg}`;
+    const lock = page.getByRole('button', { name: 'Lock in pile', exact: true });
+    const inView = async () => {
+      const b = await lock.boundingBox();
+      return Boolean(b && b.y >= 0 && b.y + b.height <= height);
+    };
+    await page.goto(pathToFileURL(file).href);
+    await page.getByRole('button', { name: 'All drills', exact: true }).click();
+    await page.locator('[data-scenario="s13"] .open').click();
+    await page.locator('.bar').getByRole('button', { name: 'Resolve Doomsday', exact: true }).click();
+    check(await inView(), at('Lock in out of view at 0/5'));
+
+    // The last chip can still be reached above the pinned row, and tapped.
+    await page.locator('.sheet-inline').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const chip = page.locator('.pool button').last();
+    const [cb, rb] = [await chip.boundingBox(), await page.locator('.lock-row').boundingBox()];
+    check(cb && rb && cb.y + cb.height <= rb.y + 1, at(`last chip hidden under the Lock in row ${JSON.stringify({ cb, rb })}`));
+    await chip.click({ trial: true });
+    await page.locator('.sheet-inline').evaluate((el) => { el.scrollTop = 0; });
+
+    for (const nm of ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']) await page.locator(`.pool button[data-name="${nm}"]`).click();
+    await page.locator('.sheet-inline').evaluate((el) => { el.scrollTop = 0; });
+    check(await page.locator('.pool button').count() === 0, at('pool chips still shown at 5/5'));
+    check(await inView(), at('Lock in out of view at 5/5'));
+    await page.close();
+  }
 } catch (e) {
   problems.push(`crashed: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
   if (process.env.PLAY_SHOT && last) await last.screenshot({ path: process.env.PLAY_SHOT }).catch(() => {});
@@ -112,4 +147,4 @@ if (problems.length) {
   console.error(`play: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log('play: ok (390, 360)');
+console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640)');
