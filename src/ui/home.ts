@@ -5,7 +5,7 @@ import type { Store } from '../storage';
 import type { App } from './app';
 import { h } from './dom';
 import { WIKI_LINKS } from './links';
-import { background, type Background } from '../cards/background';
+import { background } from '../cards/background';
 
 /** The first drill with no grade, then the first marked missed, else the first drill. */
 export function nextDrill(store: Store, scenarios: readonly ScenarioTemplate[]): ScenarioTemplate {
@@ -60,7 +60,8 @@ export function screenHeader(app: App, title: string): HTMLElement {
     h('h1', {}, title));
 }
 
-export function footer(bg: Background | undefined = background()): HTMLElement {
+export function footer(): HTMLElement {
+  const bg = background();
   return h('footer', { class: 'foot' },
     h('p', {}, 'Learn the ideas behind the piles on the Doomsday Wiki: ',
       WIKI_LINKS.map((l, i) => [i ? ' · ' : '', h('a', { href: l.href, target: '_blank', rel: 'noopener' }, l.label)])),
