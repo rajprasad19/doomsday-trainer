@@ -12,7 +12,7 @@
     "build": "vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/smoke.mjs && node e2e/names.mjs",
+    "e2e": "node e2e/smoke.mjs && node e2e/names.mjs && node e2e/play.mjs",
     "fetch-art": "node scripts/fetch-art-cli.ts"
   },
   "devDependencies": {
