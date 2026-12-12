@@ -19,6 +19,9 @@
   --warn: light-dark(#8a5a00, #f0c26a);
   --bad: light-dark(#a42828, #ff8f8f);
   --radius: 10px;
+  /* How strongly the page and table colours cover the Doomsday art: tests/background.contrast.test.ts keeps all text at AA. */
+  --art-tint-page: 80%;
+  --art-tint-mat: 75%;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -124,7 +127,7 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .brief { font-size: 1.02rem; }
 .notes li { color: var(--warn); }
 .mat {
-  --felt: #1f2b36; --felt-ink: #e9eef2; --felt-muted: #a9b8c4; --felt-line: #34485a;
+  --felt: #1f2b36; --felt-ink: #e9eef2; --felt-muted: #a9b8c4; --felt-gold: #f0c26a; --felt-line: #34485a;
   background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.07), transparent 70%), var(--felt);
   color: var(--felt-ink); border-radius: 14px; padding: 10px; padding-bottom: 76px;
   max-width: 720px; margin: 0 auto; position: relative;
@@ -137,7 +140,7 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .opp-chip { border: 1px solid var(--felt-line); border-radius: 999px; padding: 4px 10px; font-size: .85rem; }
 .opp-chip .hint { display: none; }
 @media (min-width: 700px) { .opp-chip .hint { display: inline; } }
-.log-line { font-size: .9rem; color: #f0c26a; margin: 0; }
+.log-line { font-size: .9rem; color: var(--felt-gold); margin: 0; }
 .zone { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; min-height: 88px; }
 .stack-zone { min-height: 0; border: 1px dashed var(--felt-line); border-radius: var(--radius); padding: 6px; }
 .table-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
@@ -164,7 +167,7 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .7rem;
 }
 .deck-count { font-size: 1.4rem; font-weight: 800; line-height: 1; }
-.devotion { font-size: .6rem; color: #f0c26a; }
+.devotion { font-size: .6rem; color: var(--felt-gold); }
 .piles, .stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pile-btn { background: transparent; color: var(--felt-ink); border-color: var(--felt-line); font-size: .9rem; }
 .stats { font-size: .95rem; }
