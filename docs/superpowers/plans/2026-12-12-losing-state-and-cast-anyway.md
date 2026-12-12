@@ -97,3 +97,15 @@
   - the open More panel is fully inside the viewport, with and without a middle button;
   - a win after Add mana gives "Won, but not by the rules".
 - [ ] Run `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`. Commit.
+
+## Rulings made while building
+- `petalPlan` lives in `src/engine/play.ts`, not `cost.ts` as the spec suggested. It needs
+  `castCheck`, and `play.ts` already imports `cost.ts`, so putting it in `cost.ts` would create an
+  import cycle. Cost if wrong: none; only the location differs.
+- `markOverride` lives in `src/state.ts`, so `play.ts` (for Cast anyway) and `actions.ts` share
+  it without importing each other.
+- Coach tests 5, 6 and 8 set up a locked pile with no win anywhere, which the new rule correctly
+  calls "can't win". Their libraries now hold an Oracle, so they keep testing what they were
+  written for. Cost if wrong: none; the behaviour under test is unchanged.
+- `draw` with `n > 1` reads "Drew N cards."; the UI only ever draws one.
+- Final review: a self-review, since no reviewer agent was asked for. No defects found.
