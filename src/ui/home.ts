@@ -5,6 +5,7 @@ import type { Store } from '../storage';
 import type { App } from './app';
 import { h } from './dom';
 import { WIKI_LINKS } from './links';
+import { background, type Background } from '../cards/background';
 
 /** The first drill with no grade, then the first marked missed, else the first drill. */
 export function nextDrill(store: Store, scenarios: readonly ScenarioTemplate[]): ScenarioTemplate {
@@ -59,11 +60,12 @@ export function screenHeader(app: App, title: string): HTMLElement {
     h('h1', {}, title));
 }
 
-export function footer(): HTMLElement {
+export function footer(bg: Background | undefined = background()): HTMLElement {
   return h('footer', { class: 'foot' },
     h('p', {}, 'Learn the ideas behind the piles on the Doomsday Wiki: ',
       WIKI_LINKS.map((l, i) => [i ? ' · ' : '', h('a', { href: l.href, target: '_blank', rel: 'noopener' }, l.label)])),
     h('p', { class: 'small' }, 'Drills and explanations here are original. Card text is hand-checked against Oracle wording and may lag new errata.'),
     h('p', { class: 'small' }, 'Card images and art from Scryfall. Doomsday Trainer is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.'),
+    bg ? h('p', { class: 'small' }, `Background: Doomsday by ${bg.artist} (${bg.set}).`) : null,
   );
 }

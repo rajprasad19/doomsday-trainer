@@ -13,6 +13,8 @@ import { capture, play } from './flip';
 import { renderHome } from './home';
 import { renderLists, resetListsState } from './lists';
 import { renderSpot, resetSpotState } from './spot';
+import { background } from '../cards/background';
+import { applyBackground } from './backdrop';
 
 export type Route = 'home' | 'drills' | 'spot' | 'lists' | 'drill';
 const ROUTES: Route[] = ['home', 'drills', 'spot', 'lists', 'drill'];
@@ -52,6 +54,7 @@ function routeFromHash(hash: string): Route {
 }
 
 export function boot(root: HTMLElement, store: Store = createStore()): App {
+  applyBackground(document.documentElement, background());
   let rendered: Route | undefined;
   let renderedDrill: DrillSession | undefined;
 

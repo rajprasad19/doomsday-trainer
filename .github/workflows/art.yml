@@ -24,20 +24,39 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Fails (and writes nothing) if under 90% of cards got art; fails if the file is over 1,250 KB.
-      - run: npm run fetch-art -- --min-ratio 0.9 --max-kb 1250
+      # Fails (and writes nothing) if under 90% of cards got art; fails if the art file is over 1,250 KB
+      # or the softened Doomsday background is over 150 KB.
+      - run: npm run fetch-art -- --min-ratio 0.9 --max-kb 1250 --max-bg-kb 150
+      # Every text colour must stay readable (WCAG AA) over the real background pixels at the tints in styles.css.
+      # On failure it prints the lowest tint that passes; nothing is committed.
+      - name: Check text contrast over the background
+        run: npx vitest run tests/background.contrast.test.ts
+      # Kept for a look even when a step above fails, so the tints can be tuned against the real art.
+      - name: Keep the generated files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-art
+          path: |
+            src/cards/art.generated.json
+            src/cards/background.generated.json
+          if-no-files-found: ignore
       - name: Commit the art and redeploy the site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$(git status --porcelain src/cards/art.generated.json)" ]; then
-            echo "Card art unchanged."
+          BG=src/cards/background.generated.json
+          # A failed background fetch writes no file: keep the last committed background rather than delete it.
+          if [ ! -e "$BG" ] && git cat-file -e "HEAD:$BG" 2>/dev/null; then git checkout -- "$BG"; fi
+          if [ -z "$(git status --porcelain src/cards/art.generated.json "$BG")" ]; then
+            echo "Card art and background unchanged."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/cards/art.generated.json
-          git commit -m "chore(art): refresh card art from Scryfall"
+          if [ -e "$BG" ]; then git add "$BG"; fi
+          git commit -m "chore(art): refresh card art and the Doomsday background from Scryfall"
           git push
           # A push made with the workflow token doesn't start other workflows; ask for the deploy directly.
           gh workflow run pages.yml --ref main
