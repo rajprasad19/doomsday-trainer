@@ -178,7 +178,8 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .bar .coach-btn { flex: 1; max-width: 320px; }
 .more-menu { position: relative; }
 .more-menu > summary { list-style: none; min-height: 44px; display: flex; align-items: center; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
-.more-body { position: absolute; right: 0; bottom: 52px; width: min(340px, 92vw); max-height: 70vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; }
+/* Pinned to the screen, not the More button, so it never hangs off the left edge. */
+.more-body { position: fixed; right: 8px; bottom: 68px; width: min(340px, calc(100vw - 16px)); max-height: 70vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; }
 .counter-adjust, .add-mana { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .sheet-inline {
   position: fixed; left: 0; right: 0; bottom: 60px; z-index: 6; margin: 0 auto; width: min(560px, 100%); max-height: 70vh; overflow: auto;
@@ -213,6 +214,9 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .ref-pile { padding-left: 1.6em; list-style: decimal; font-weight: 600; margin-bottom: 6px; }
 .ref-line li { padding: 2px 0; }
 .flag-warning { border: 1px solid var(--warn); color: var(--warn); border-radius: var(--radius); padding: 8px 10px; }
+.overrides { border: 1px solid var(--warn); color: var(--warn); border-radius: var(--radius); padding: 8px 10px; }
+.overrides p { margin: 0 0 4px; font-weight: 600; }
+.overrides ul { margin: 0; padding-left: 1.2em; }
 .flag-form { display: grid; gap: 6px; margin-top: 8px; }
 .grades button[aria-pressed="true"] { background: var(--accent-soft); }
 .pip { font-family: var(--mono); }

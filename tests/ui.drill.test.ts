@@ -230,7 +230,137 @@ describe('playmat', () => {
   });
 });
 
+const S15_PILE = [ORACLE, 'Street Wraith', 'Edge of Autumn', 'Street Wraith', 'Street Wraith'];
+/** s15, played wrong: Flow State takes the Oracle, and the removal answers it. */
+function loseS15() {
+  lock('s15', S15_PILE);
+  tapTile('hand', 'Flow State');
+  move('Cast ({1}{U})');
+  button('Resolve').click();
+  option(ORACLE);
+  confirm();
+  option('Edge of Autumn');
+  option('Street Wraith');
+  confirm();
+  tapTile('hand', ORACLE);
+  move('Cast (sacrifice Lotus Petal)');
+  button('Resolve').click(); // the Oracle; the opponent answers its trigger
+  button('Resolve').click(); // the removal
+  button('Resolve').click(); // the trigger: devotion 0, four cards
+}
+const tapByHand = (name: string) => {
+  const t = $$('[data-zone="battlefield"] .tile').find((x) => x.dataset.name === name && !x.classList.contains('tapped'));
+  if (!t) throw new Error(`no untapped ${name}`);
+  t.click();
+  button('More moves…').click();
+  move('Tap (no mana)');
+};
+
+describe('stuck, and casts that skip the rules', () => {
+  test('a lost line says so, and Check is the main button', () => {
+    loseS15();
+    expect(banner()).toBe("You can't win from here: no card that wins is left in your hand, library or on the stack.");
+    const check = buttonIn($('.bar'), 'Check');
+    expect(check.classList.contains('primary')).toBe(true);
+    check.click();
+    expect($('.check h2').textContent).toBe("You can't win from here");
+  });
+
+  test('after lock-in, Check sits in the bar, outlined, when the banner has no button', () => {
+    lock('s13', ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']);
+    const check = $('.bar .check-btn') as HTMLButtonElement;
+    expect(check.textContent).toBe('Check');
+    expect(check.classList.contains('primary')).toBe(false);
+    check.click();
+    expect($('.check h2').textContent).toBe('Check your pile');
+  });
+
+  test('no bar Check before lock-in or while a choice waits', () => {
+    openScenario('s13');
+    expect($$('.bar .check-btn')).toHaveLength(0);
+    button('Resolve Doomsday').click();
+    expect($$('.bar .check-btn')).toHaveLength(0);
+  });
+
+  test('a card with no legal cast says why; Cast anyway waits under More moves', () => {
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    tapByHand('Island');
+    tapByHand('Underground Sea');
+    tapByHand('Underground Sea');
+    tapTile('hand', 'Consider');
+    expect($$('.moves button.primary')).toHaveLength(0);
+    expect($('.moves').textContent).toContain("Can't cast it now: Not enough mana: you need 1 more.");
+    button('More moves…').click();
+    move('Cast anyway');
+    expect(names('stack')).toEqual(['Consider']);
+  });
+
+  test("s13's Oracle: the main move sacrifices both Petals", () => {
+    lock('s13', ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']);
+    tapTile('hand', 'Ponder');
+    move('Cast ({U})');
+    button('Resolve').click();
+    ['Lotus Petal', ORACLE, 'Force of Will'].forEach(option);
+    confirm();
+    tapTile('hand', 'Lotus Petal');
+    move('Cast ({0})');
+    button('Resolve').click();
+    tapTile('hand', 'Flow State');
+    move('Cast ({1}{U})');
+    button('Resolve').click();
+    option(ORACLE);
+    option('Force of Will');
+    confirm();
+    expect(banner()).toBe("Cast Thassa's Oracle to win.");
+    tapTile('hand', ORACLE);
+    expect(($('.moves button.primary') as HTMLButtonElement).textContent).toBe('Cast (sacrifice 2 Lotus Petals)');
+    move('Cast (sacrifice 2 Lotus Petals)');
+    button('Resolve').click();
+    button('Resolve').click();
+    expect(banner()).toBe('You won.');
+    button('Check').click();
+    expect($('.check h2').textContent).toBe('You won');
+    expect($$('.check .overrides')).toHaveLength(0);
+  });
+});
+
 describe('check', () => {
+  const addMana = (c: string) => ($('[aria-label="Add ' + c + ' mana"]') as HTMLButtonElement).click();
+
+  test('a win after a tool that skips the rules: "Won, but not by the rules", with the list', () => {
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    addMana('U');
+    addMana('U');
+    tapTile('hand', 'Consider');
+    move('Cast ({U})');
+    button('Resolve').click();
+    confirm();
+    tapTile('hand', 'Street Wraith');
+    move('Cycle (2 life)');
+    button('Resolve').click();
+    tapTile('hand', ORACLE);
+    move('Cast ({U}{U})');
+    button('Resolve').click();
+    button('Resolve').click();
+    expect(banner()).toBe('You won.');
+    button('Check').click();
+    expect($('.check h2').textContent).toBe('Won, but not by the rules');
+    expect($('.check .overrides p').textContent).toBe('You used tools that skip the rules:');
+    expect($$('.check .overrides li').map((li) => li.textContent)).toEqual(['Added U mana.', 'Added U mana.']);
+  });
+
+  test('a loss keeps its reason, and the list still shows', () => {
+    lock('s01', S01_PILE);
+    button('Start my turn').click();
+    for (let i = 0; i < 5; i++) button('Draw').click();
+    expect(banner()).toBe('You lost: You drew from an empty library.');
+    buttonIn($('.bar'), 'Check').click();
+    expect($('.check h2').textContent).toBe('You lost: You drew from an empty library.');
+    expect($$('.check .overrides li')).toHaveLength(5);
+  });
+
   test('Check is only offered once the pile is locked', () => {
     openScenario('s01');
     expect(button('Check').disabled).toBe(true);

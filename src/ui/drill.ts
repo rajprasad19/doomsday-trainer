@@ -1,7 +1,7 @@
 import type { Action } from '../actions';
 import { findCard } from '../cards/index';
 import type { ManaColor } from '../cards/types';
-import { coach, mainMoves, type CoachButton, type Move } from '../engine/coach';
+import { anywayMoves, coach, mainMoves, type CoachButton, type Move } from '../engine/coach';
 import { devotionToBlue, landColors } from '../engine/cost';
 import { hasSubtype, isBlue, isLand } from '../engine/play';
 import { applyAction, resetHistory, undo } from '../history';
@@ -88,7 +88,6 @@ export function renderDrill(root: HTMLElement, app: App): void {
     onclick: () => {
       if (b.kind === 'check') { ui.checking = true; rerender(); }
       else if (b.kind === 'startTurn') act({ type: 'startTurn' });
-      else if (b.kind === 'draw') act({ type: 'draw' });
       else act({ type: 'resolveTop' });
     },
   }, b.label);
@@ -128,7 +127,9 @@ export function renderDrill(root: HTMLElement, app: App): void {
         s.zones.hand.length ? s.zones.hand.map(tileFor) : h('p', { class: 'empty' }, 'Hand empty')),
       h('div', { class: 'bar' },
         h('button', { class: 'undo', disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); } }, 'Undo'),
-        banner.button ? coachButton(banner.button) : null,
+        banner.button ? coachButton(banner.button)
+          : s.pileLocked && !s.pending ? h('button', { class: 'coach-btn check-btn', onclick: () => { ui.checking = true; rerender(); } }, 'Check')
+          : null,
         moreMenu(s, d, act, () => { d.history = resetHistory(d.history); ui = fresh(d); rerender(); }, () => { ui.checking = true; rerender(); }),
       ),
       s.pending ? choiceSheet(s, app, act) : null,
@@ -183,6 +184,7 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
   const moves: Move[] = zone === 'stack'
     ? (top?.id === id ? [{ label: 'Resolve', action: { type: 'resolveTop' }, primary: true }] : [])
     : mainMoves(s, id, extra);
+  const anyway = zone === 'stack' ? [] : anywayMoves(s, id, extra);
 
   const asking = ui.asking !== undefined ? moves[ui.asking] : undefined;
   let body: (HTMLElement | null)[];
@@ -196,8 +198,12 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
         onclick: () => { if (m.needs) { ui.asking = i; rerender(); } else playMove(m); },
       }, m.label),
       m.warn ? h('p', { class: 'warn small' }, m.warn) : null));
-    if (!moves.length) body.push(h('p', { class: 'hint' }, zone === 'stack' ? 'Only the top of the stack can resolve.' : 'No game move for this card right now.'));
+    if (!moves.length) {
+      body.push(h('p', { class: 'hint' }, zone === 'stack' ? 'Only the top of the stack can resolve.'
+        : anyway[0] ? `Can't cast it now: ${anyway[0].warn}` : 'No game move for this card right now.'));
+    }
     const zoneMoves = card.kind ? [] : [
+      ...anyway.map((m) => h('button', { title: m.warn ?? '', onclick: () => playMove(m) }, m.label)),
       ...(zone === 'battlefield' ? [h('button', { onclick: () => act({ type: 'tap', id, tapped: !card.tapped }) }, card.tapped ? 'Untap' : 'Tap (no mana)')] : []),
       ...ZONE_MOVES.filter((m) => m.to !== zone || zone === 'library').map((m) => h('button', { onclick: () => act({ type: 'move', id, to: m.to, at: m.at }) }, m.label)),
     ];

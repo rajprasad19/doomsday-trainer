@@ -3,11 +3,11 @@ import { findCard } from '../cards/index';
 import type { CardDef } from '../cards/types';
 import type { GameState } from '../state';
 import { devotionToBlue, landColors } from './cost';
-import { castCheck, hasSubtype, isBlue, isLand } from './play';
+import { castCheck, hasSubtype, isBlue, isLand, petalPlan } from './play';
 
 // What the banner says and which moves a tapped card offers. Pure: reads the state only.
 
-export type CoachButton = { label: string; kind: 'resolve' | 'startTurn' | 'buildPile' | 'check' | 'draw' };
+export type CoachButton = { label: string; kind: 'resolve' | 'startTurn' | 'buildPile' | 'check' };
 /** `needs`: the UI asks for this before dispatching (a colour, a land to sacrifice or return, a card to exile). */
 export interface Move { label: string; action: Action; primary?: boolean; warn?: string; needs?: 'color' | 'land' | 'exile' }
 
@@ -20,6 +20,7 @@ export function coach(s: GameState, extra: readonly CardDef[] = []): { text: str
   if (s.outcome) {
     return { text: s.outcome.result === 'won' ? 'You won.' : `You lost: ${s.outcome.reason}`, button: { label: 'Check', kind: 'check' } };
   }
+  if (noWinLeft(s, extra)) return { text: NO_WIN_LEFT, button: { label: 'Check', kind: 'check' } };
   const top = s.zones.stack[s.zones.stack.length - 1];
   if (top?.kind === 'opponent') return { text: `${s.log[s.log.length - 1] ?? `Opponent casts ${top.name}.`} Respond, or Resolve.`, button: RESOLVE };
   if (!s.pileLocked && s.zones.stack.some((c) => c.name === 'Doomsday')) {
@@ -31,7 +32,7 @@ export function coach(s: GameState, extra: readonly CardDef[] = []): { text: str
   const d = devotionToBlue(s, extra) + 2;
   const n = s.zones.library.length;
   const oracle = s.zones.hand.find((c) => c.name === ORACLE);
-  if (oracle && n <= d && castCheck(s, oracle.id, undefined, extra).ok) return { text: "Cast Thassa's Oracle to win." };
+  if (oracle && n <= d && petalPlan(s, oracle.id, extra)) return { text: "Cast Thassa's Oracle to win." };
   return { text: `Library ${n} · devotion ${d}. Get ${n} down to ${d} or less.` };
 }
 
@@ -41,6 +42,48 @@ export function mainMoves(s: GameState, id: string, extra: readonly CardDef[] = 
   const moves = movesFor(s, id, extra);
   if (moves[0]) moves[0].primary = true;
   return moves;
+}
+
+/** "Cast anyway" and "Flashback anyway": casts that skip the cost and timing checks, kept out of the main moves. */
+export function anywayMoves(s: GameState, id: string, extra: readonly CardDef[] = []): Move[] {
+  if (s.pending || s.outcome) return [];
+  const inHand = s.zones.hand.find((c) => c.id === id);
+  if (inHand) {
+    const def = findCard(inHand.name, extra);
+    if (isLand(def)) return [];
+    const check = castCheck(s, id, undefined, extra);
+    if (check.ok) return [];
+    const top = s.zones.stack[s.zones.stack.length - 1];
+    const target = /Counter target/.test(def?.text ?? '') && top ? { targetId: top.id } : {};
+    return [{ label: 'Cast anyway', action: { type: 'cast', id, force: true, ...target }, warn: check.problems.join(' ') }];
+  }
+  const dead = s.zones.graveyard.find((c) => c.id === id);
+  if (!dead || !/Flashback—/.test(findCard(dead.name, extra)?.text ?? '')) return [];
+  const check = castCheck(s, id, 'flashback', extra);
+  if (check.ok) return [];
+  return [{ label: 'Flashback anyway', action: { type: 'cast', id, mode: 'flashback', force: true }, warn: check.problems.join(' ') }];
+}
+
+const NO_WIN_LEFT = "You can't win from here: no card that wins is left in your hand, library or on the stack.";
+const WINS = /win the game/i;
+
+/**
+ * True once the pile is locked and no card that says "win the game" is left in your hand, your
+ * library or on the stack (a trigger counts by its source). On the battlefield such a card still
+ * counts (Jace), except Thassa's Oracle: its win is an enters trigger that has already happened.
+ * Narrow on purpose: it misses some dead ends rather than call a live game lost.
+ */
+export function noWinLeft(s: GameState, extra: readonly CardDef[] = []): boolean {
+  if (!s.pileLocked || s.outcome || s.pending) return false;
+  const wins = (name: string) => WINS.test(findCard(name, extra)?.text ?? '');
+  const onStack = s.zones.stack.filter((c) => c.kind !== 'opponent').map((c) => (c.kind === 'trigger' ? c.name.replace(/ trigger$/, '') : c.name));
+  const live = [
+    ...s.zones.hand.map((c) => c.name),
+    ...s.zones.library.map((c) => c.name),
+    ...onStack,
+    ...s.zones.battlefield.filter((c) => !c.kind && c.name !== ORACLE).map((c) => c.name),
+  ];
+  return !live.some(wins);
 }
 
 function movesFor(s: GameState, id: string, extra: readonly CardDef[]): Move[] {
@@ -70,6 +113,13 @@ function handMoves(s: GameState, id: string, def: CardDef | undefined, extra: re
   const check = castCheck(s, id, undefined, extra);
   const cost = def?.cost ? `Cast (${def.cost})` : 'Cast';
   if (check.ok) moves.push({ label: cost, action: { type: 'cast', id, ...target } });
+  else {
+    const petals = petalPlan(s, id, extra);
+    if (petals?.length) {
+      const label = petals.length === 1 ? 'Cast (sacrifice Lotus Petal)' : `Cast (sacrifice ${petals.length} Lotus Petals)`;
+      moves.push({ label, action: { type: 'cast', id, petals, ...target } });
+    }
+  }
 
   const others = s.zones.hand.filter((c) => c.id !== id);
   const name = def?.name ?? '';
@@ -84,8 +134,6 @@ function handMoves(s: GameState, id: string, def: CardDef | undefined, extra: re
     const pips = (def?.cost.match(/\/P\}/g) ?? []).length;
     moves.push({ label: `Cast for ${2 * pips} life`, action: { type: 'cast', id, mode: 'life', ...target } });
   }
-
-  if (!check.ok) moves.push({ label: 'Cast anyway', action: { type: 'cast', id, force: true, ...target }, warn: check.problems.join(' ') });
   return moves;
 }
 
@@ -105,6 +153,5 @@ function flashbackMoves(s: GameState, id: string, def: CardDef | undefined, extr
   if (!fb) return [];
   const check = castCheck(s, id, 'flashback', extra);
   const cost = fb[1]!.replace(/\.$/, '').replace(/Pay (\d+) life/, '$1 life');
-  if (check.ok) return [{ label: `Flashback (${cost})`, action: { type: 'cast', id, mode: 'flashback' } }];
-  return [{ label: 'Flashback anyway', action: { type: 'cast', id, mode: 'flashback', force: true }, warn: check.problems.join(' ') }];
+  return check.ok ? [{ label: `Flashback (${cost})`, action: { type: 'cast', id, mode: 'flashback' } }] : [];
 }
