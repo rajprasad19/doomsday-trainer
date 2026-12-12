@@ -10,11 +10,14 @@ import { scriptFor } from './scripts';
 // Every function here mutates the state it is given: call them on the reducer's clone.
 
 export type CastMode = 'alt' | 'life' | 'flashback';
-export interface CastOpts { mode?: CastMode; exileId?: string; returnId?: string; targetId?: string; force?: boolean }
+/** A Lotus Petal to sacrifice for `color` as part of a cast. */
+export interface PetalUse { id: string; color: ManaColor }
+export interface CastOpts { mode?: CastMode; exileId?: string; returnId?: string; targetId?: string; force?: boolean; petals?: PetalUse[] }
 export type Ability = 'mana' | 'sacMana' | 'crack' | 'cycle' | 'fetch';
 export interface ActivateOpts { ability: Ability; color?: ManaColor; sacId?: string }
 
 const PERMANENT_TYPES = new Set(['Creature', 'Artifact', 'Enchantment', 'Planeswalker', 'Land']);
+const PETAL = 'Lotus Petal';
 const SORCERY_TIMING = "Sorceries can't be cast at the opponent's end step.";
 
 export const isPermanent = (def: CardDef | undefined) => def?.types.some((t) => PERMANENT_TYPES.has(t)) ?? false;
@@ -64,6 +67,7 @@ function costFor(def: CardDef | undefined, mode: CastMode | undefined) {
 
 /** Cast a spell from your hand (or graveyard, for flashback). */
 export function cast(s: GameState, id: string, o: CastOpts, extra: readonly CardDef[] = []): void {
+  for (const p of o.petals ?? []) sacrificePetal(s, p, extra);
   const check = castCheck(s, id, o.mode, extra);
   const from = zoneFor(o.mode);
   const idx = s.zones[from].findIndex((c) => c.id === id);
@@ -222,4 +226,39 @@ export function resolveTop(s: GameState, extra: readonly CardDef[] = []): void {
     s.zones.graveyard.push({ id: top.id, name: top.name, tapped: false });
     s.log.push(`${top.name} resolved: do its effect by hand.`);
   }
+}
+
+function sacrificePetal(s: GameState, p: PetalUse, extra: readonly CardDef[]): void {
+  const petal = s.zones.battlefield.find((c) => c.id === p.id);
+  if (!petal || petal.name !== PETAL || petal.tapped) throw new Error('Only an untapped Lotus Petal can be sacrificed this way.');
+  activate(s, p.id, { ability: 'sacMana', color: p.color }, extra);
+}
+
+/** Every way to pick `k` colours from `colors`, earlier colours first (repeats allowed). */
+function colorChoices(colors: ManaColor[], k: number, from = 0): ManaColor[][] {
+  if (k === 0) return [[]];
+  return colors.slice(from).flatMap((c, i) => colorChoices(colors, k - 1, from + i).map((rest) => [c, ...rest]));
+}
+
+/**
+ * The fewest untapped Lotus Petals that make a normal cast of `id` (from hand) legal, after
+ * lands and the pool: [] when none is needed, undefined when no number of Petals helps.
+ * Each Petal makes a colour the cost lacks, else blue. Lion's Eye Diamond is never used.
+ */
+export function petalPlan(s: GameState, id: string, extra: readonly CardDef[] = []): PetalUse[] | undefined {
+  if (castCheck(s, id, undefined, extra).ok) return [];
+  const card = s.zones.hand.find((c) => c.id === id);
+  if (!card) return undefined;
+  const cost = parseCost(findCard(card.name, extra)?.cost ?? '');
+  const colors = [...new Set<ManaColor>([...cost.colored.filter((c) => c !== 'C'), 'U'])];
+  const petals = s.zones.battlefield.filter((c) => c.name === PETAL && !c.tapped);
+  for (let k = 1; k <= petals.length; k++) {
+    for (const choice of colorChoices(colors, k)) {
+      const plan = petals.slice(0, k).map((p, i) => ({ id: p.id, color: choice[i]! }));
+      const t = structuredClone(s);
+      for (const p of plan) sacrificePetal(t, p, extra);
+      if (castCheck(t, id, undefined, extra).ok) return plan;
+    }
+  }
+  return undefined;
 }

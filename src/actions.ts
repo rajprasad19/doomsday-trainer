@@ -1,5 +1,5 @@
 import type { CardDef, ManaColor } from './cards/types';
-import { activate, cast, playLand, resolveTop, type Ability, type CastMode } from './engine/play';
+import { activate, cast, playLand, resolveTop, type Ability, type CastMode, type PetalUse } from './engine/play';
 import { applyChoice } from './engine/run';
 import { mulberry32 } from './rng';
 import { findInstance, markOverride, type GameState, type Zone } from './state';
@@ -14,7 +14,7 @@ export type Action =
   /** Your turn begins: untap, empty the pool, reset storm (spells this turn), draw. */
   | { type: 'startTurn' }
   /** Cast a spell; `force` skips the cost and timing checks ("Cast anyway"). */
-  | { type: 'cast'; id: string; mode?: CastMode; exileId?: string; returnId?: string; targetId?: string; force?: boolean }
+  | { type: 'cast'; id: string; mode?: CastMode; exileId?: string; returnId?: string; targetId?: string; force?: boolean; petals?: PetalUse[] }
   /** mana: tap for `color`; sacMana: Lotus Petal; crack: LED; cycle: from hand; fetch: fetchland. */
   | { type: 'activate'; id: string; ability: Ability; color?: ManaColor; sacId?: string }
   | { type: 'resolveTop' }
