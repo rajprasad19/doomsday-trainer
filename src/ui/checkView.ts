@@ -1,4 +1,7 @@
+import type { CardDef } from '../cards/types';
+import { noWinLeft } from '../engine/coach';
 import { STARTER_SCENARIOS } from '../scenarios/starter';
+import type { GameState } from '../state';
 import { GRADES, type Grade } from '../storage';
 import type { App, DrillSession } from './app';
 import { copyText, h } from './dom';
@@ -84,7 +87,9 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
 
   return h('section', { class: 'panel check answers' },
     h('div', { class: 'row' }, h('button', { class: 'small', onclick: back }, '← Back to the table')),
-    h('h2', {}, s.outcome ? (s.outcome.result === 'won' ? 'You won' : `You lost: ${s.outcome.reason}`) : 'Check your pile'),
+    h('h2', {}, heading(s, app.extra)),
+    s.overrides?.length ? h('div', { class: 'overrides', role: 'note' },
+      h('p', {}, 'You used tools that skip the rules:'), h('ul', {}, s.overrides.map((l) => h('li', {}, l)))) : null,
     body,
     h('p', { class: 'hint small' }, 'Theory: ', h('a', { href: wiki.href, target: '_blank', rel: 'noopener' }, `${wiki.label} on the Doomsday Wiki`)),
     h('h3', {}, 'How did you do?'),
@@ -96,4 +101,12 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
     reportArea,
     next ? h('button', { class: 'primary big next', onclick: () => app.startScenario(next) }, 'Next drill →') : null,
   );
+}
+
+/** How the game went, first case that applies. */
+function heading(s: GameState, extra: readonly CardDef[]): string {
+  if (s.outcome?.result === 'lost') return `You lost: ${s.outcome.reason}`;
+  if (s.outcome?.result === 'won') return s.overrides?.length ? 'Won, but not by the rules' : 'You won';
+  if (noWinLeft(s, extra)) return "You can't win from here";
+  return 'Check your pile';
 }
