@@ -59,7 +59,8 @@ describe('playmat', () => {
     openScenario('s01');
     expect(banner()).toBe("Goal: win with Thassa's Oracle. Resolve Doomsday and build your pile.");
     button('Resolve Doomsday').click();
-    expect($('.choice').textContent).toContain('Build your pile');
+    expect(banner()).toBe('Build your pile: pick 5 cards from your library and graveyard, top card first.');
+    expect($('.choice').getAttribute('aria-label')).toBe('Build your pile');
     expect($$('.pool-group h4').map((e) => e.textContent)).toEqual(['Wins', 'Draw and cycle', 'Mana', 'Everything else']);
     S01_PILE.forEach(addToPile);
     button('Lock in pile').click();
@@ -85,7 +86,8 @@ describe('playmat', () => {
     expect(lockBtn().disabled).toBe(true);
     addToPile('Brainstorm');
     expect(lockBtn().disabled).toBe(false);
-    expect(($('.pool button[data-name="Ponder"]') as HTMLButtonElement).disabled).toBe(true);
+    expect($$('.pool button')).toHaveLength(0);
+    expect($('.pool-full').textContent).toBe('All 5 picked. Tap ✕ on a card to swap it.');
   });
 
   test('a name runs out once every copy is in the pile', () => {
@@ -187,7 +189,7 @@ describe('playmat', () => {
     lock('s01', S01_PILE);
     button('Undo').click();
     expect(life()).toBe('20');
-    expect($('.choice').textContent).toContain('Build your pile');
+    expect($('.choice').getAttribute('aria-label')).toBe('Build your pile');
     button('Undo').click();
     expect($$('.choice')).toHaveLength(0);
     expect(button('Resolve Doomsday')).toBeTruthy();

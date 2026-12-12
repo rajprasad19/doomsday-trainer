@@ -64,17 +64,18 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
         h('button', { class: 'small', 'aria-label': 'Remove', onclick: () => { picked.splice(i, 1); draw(); } }, '✕')),
     ));
 
+    // The banner above the sheet gives the instruction; the sheet adds only what the banner doesn't.
+    // Once the pile is full every pool button is disabled, so the pool gives way to one line.
     host.replaceChildren(
-      h('h2', {}, 'Build your pile'),
-      h('p', { class: 'hint' }, need === 5
-        ? 'Pick five cards from your library and graveyard. Card 1 is the top of your library.'
-        : `Only ${need} card${need === 1 ? '' : 's'} left to choose from: they all go in the pile.`),
+      ...(need < 5 ? [h('p', { class: 'hint' }, `Only ${need} card${need === 1 ? '' : 's'} left to choose from: they all go in the pile.`)] : []),
       h('div', { class: 'pile-columns' },
         h('div', {}, h('h3', {}, `Pile ${picked.length}/${need}`),
           picked.length ? h('ol', { class: 'pile-slots' }, slots) : h('p', { class: 'empty' }, 'Tap a card name to add it.')),
-        h('div', {}, h('h3', {}, 'Your cards'), poolGroups),
+        full
+          ? h('p', { class: 'hint pool-full' }, `All ${need} picked. Tap ✕ on a card to swap it.`)
+          : h('div', {}, h('h3', {}, 'Your cards'), poolGroups),
       ),
-      h('div', { class: 'row' },
+      h('div', { class: 'row lock-row' },
         h('button', { class: 'primary', disabled: picked.length !== need, onclick: () => onLock([...picked]) }, 'Lock in pile')),
     );
   };
