@@ -1,4 +1,4 @@
-import type { Action } from '../actions';
+import { canPassTurn, type Action } from '../actions';
 import { findCard } from '../cards/index';
 import type { ManaColor } from '../cards/types';
 import { anywayMoves, coach, mainMoves, type CoachButton, type Move } from '../engine/coach';
@@ -88,6 +88,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
     onclick: () => {
       if (b.kind === 'check') { ui.checking = true; rerender(); }
       else if (b.kind === 'startTurn') act({ type: 'startTurn' });
+      else if (b.kind === 'passTurn') act({ type: 'passTurn' });
       else act({ type: 'resolveTop' });
     },
   }, b.label);
@@ -166,6 +167,7 @@ function moreMenu(s: GameState, d: DrillSession, act: (...a: Action[]) => void, 
         h('button', { disabled: !s.pileLocked, onclick: check }, 'Check'),
         h('button', { onclick: () => act({ type: 'draw' }) }, 'Draw'),
         h('button', { disabled: d.history.past.length === 0, onclick: reset }, 'Reset')),
+      canPassTurn(s) ? h('div', { class: 'row' }, h('button', { class: 'pass-btn', onclick: () => act({ type: 'passTurn' }) }, 'Pass the turn')) : null,
       step('life', 'Life'), step('storm', 'Storm'),
       h('div', { class: 'row add-mana' }, h('span', {}, 'Add mana'),
         MANA_COLORS.map((c) => h('button', { class: `small pip-${c.toLowerCase()}`, 'aria-label': `Add ${c} mana`, onclick: () => act({ type: 'mana', color: c, delta: 1 }) }, c)),

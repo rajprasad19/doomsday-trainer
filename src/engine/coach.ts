@@ -1,4 +1,4 @@
-import type { Action } from '../actions';
+import { canPassTurn, type Action } from '../actions';
 import { findCard } from '../cards/index';
 import type { CardDef } from '../cards/types';
 import type { GameState } from '../state';
@@ -7,11 +7,12 @@ import { castCheck, hasSubtype, isBlue, isLand, petalPlan } from './play';
 
 // What the banner says and which moves a tapped card offers. Pure: reads the state only.
 
-export type CoachButton = { label: string; kind: 'resolve' | 'startTurn' | 'buildPile' | 'check' };
+export type CoachButton = { label: string; kind: 'resolve' | 'startTurn' | 'passTurn' | 'buildPile' | 'check' };
 /** `needs`: the UI asks for this before dispatching (a colour, a land to sacrifice or return, a card to exile). */
 export interface Move { label: string; action: Action; primary?: boolean; warn?: string; needs?: 'color' | 'land' | 'exile' }
 
 const ORACLE = "Thassa's Oracle";
+const PASS_TEXT = 'Keep playing, or pass the turn. On their turn you can still cast instants; then you untap and draw.';
 const RESOLVE: CoachButton = { label: 'Resolve', kind: 'resolve' };
 
 /** The banner: one sentence (and maybe one button) from the first case that applies. */
@@ -24,7 +25,8 @@ export function coach(s: GameState, extra: readonly CardDef[] = []): { text: str
   const top = s.zones.stack[s.zones.stack.length - 1];
   if (top?.kind === 'opponent') return { text: `${s.log[s.log.length - 1] ?? `Opponent casts ${top.name}.`} Respond, or Resolve.`, button: RESOLVE };
   if (!s.pileLocked && s.zones.stack.some((c) => c.name === 'Doomsday')) {
-    return { text: "Goal: win with Thassa's Oracle. Resolve Doomsday and build your pile.", button: { label: 'Resolve Doomsday', kind: 'buildPile' } };
+    const goal = s.step === 'main' && !s.canPass ? 'win this turn' : 'win';
+    return { text: `Goal: ${goal} with Thassa's Oracle. Resolve Doomsday and build your pile.`, button: { label: 'Resolve Doomsday', kind: 'buildPile' } };
   }
   if (top) return { text: `Resolve ${top.name}.`, button: RESOLVE };
   if (s.pileLocked && s.step === 'oppEnd') return { text: 'Start your turn: untap, then draw.', button: { label: 'Start my turn', kind: 'startTurn' } };
@@ -33,6 +35,7 @@ export function coach(s: GameState, extra: readonly CardDef[] = []): { text: str
   const n = s.zones.library.length;
   const oracle = s.zones.hand.find((c) => c.name === ORACLE);
   if (oracle && n <= d && petalPlan(s, oracle.id, extra)) return { text: "Cast Thassa's Oracle to win." };
+  if (canPassTurn(s)) return { text: PASS_TEXT, button: { label: 'Pass the turn', kind: 'passTurn' } };
   return { text: `Library ${n} · devotion ${d}. Get ${n} down to ${d} or less.` };
 }
 
