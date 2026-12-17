@@ -41,6 +41,8 @@ export interface GameState {
   interaction: InteractionId[];
   notes: string[];
   pileLocked: boolean;
+  /** The drill lets you pass the turn once (pass-the-turn lines); missing means no. */
+  canPass?: boolean;
   pending?: Pending;
   resolving?: Resolving;
   /** The opponent's interaction, held as cards; each is used once. */

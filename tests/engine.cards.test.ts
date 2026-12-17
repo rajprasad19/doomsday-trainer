@@ -51,9 +51,9 @@ test('Deep Analysis: "draws two cards. Flashback—{1}{U}, Pay 3 life."', () => 
 });
 
 test('Personal Tutor: "Search your library for a sorcery card … shuffle and put that card on top."', () => {
-  // Doomsday is an instant: Personal Tutor can't find it.
+  // Doomsday is a sorcery: Personal Tutor can find it.
   const r = resolve('Personal Tutor', { library: ['Island', 'Doomsday', 'Ponder', "Night's Whisper"] });
-  expect(r.pending).toEqual(expect.objectContaining({ kind: 'pick', options: [id(r, 'library', 'Ponder'), id(r, 'library', "Night's Whisper")], min: 0, max: 1 }));
+  expect(r.pending).toEqual(expect.objectContaining({ kind: 'pick', options: [id(r, 'library', 'Doomsday'), id(r, 'library', 'Ponder'), id(r, 'library', "Night's Whisper")], min: 0, max: 1 }));
   const done = reduce(r, { type: 'choose', picks: [id(r, 'library', "Night's Whisper")] });
   expect(done.zones.library[0]!.name).toBe("Night's Whisper");
   expect(names(done.zones.library).sort()).toEqual(['Doomsday', 'Island', "Night's Whisper", 'Ponder']);
@@ -179,5 +179,5 @@ test('Flow State with fewer than three cards in the library looks at what is the
 
 test('Personal Tutor can find Flow State (a sorcery)', () => {
   const r = resolve('Personal Tutor', { library: ['Island', 'Flow State', 'Doomsday'] });
-  expect(r.pending!.options.map((o) => r.zones.library.find((c) => c.id === o)!.name)).toEqual(['Flow State']);
+  expect(r.pending!.options.map((o) => r.zones.library.find((c) => c.id === o)!.name)).toEqual(['Flow State', 'Doomsday']);
 });

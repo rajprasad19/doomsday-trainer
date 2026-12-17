@@ -269,7 +269,7 @@ describe('stuck, and casts that skip the rules', () => {
   });
 
   test('after lock-in, Check sits in the bar, outlined, when the banner has no button', () => {
-    lock('s13', ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']);
+    lock('s13', ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']);
     const check = $('.bar .check-btn') as HTMLButtonElement;
     expect(check.textContent).toBe('Check');
     expect(check.classList.contains('primary')).toBe(false);
@@ -299,12 +299,15 @@ describe('stuck, and casts that skip the rules', () => {
   });
 
   test("s13's Oracle: the main move sacrifices both Petals", () => {
-    lock('s13', ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']);
+    lock('s13', ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']);
     tapTile('hand', 'Ponder');
     move('Cast ({U})');
     button('Resolve').click();
-    ['Lotus Petal', ORACLE, 'Force of Will'].forEach(option);
+    ['Street Wraith', 'Lotus Petal', ORACLE].forEach(option);
     confirm();
+    tapTile('hand', 'Street Wraith');
+    move('Cycle (2 life)');
+    button('Resolve').click();
     tapTile('hand', 'Lotus Petal');
     move('Cast ({0})');
     button('Resolve').click();
@@ -312,7 +315,8 @@ describe('stuck, and casts that skip the rules', () => {
     move('Cast ({1}{U})');
     button('Resolve').click();
     option(ORACLE);
-    option('Force of Will');
+    confirm();
+    ['Force of Will', 'Brainstorm'].forEach(option);
     confirm();
     expect(banner()).toBe("Cast Thassa's Oracle to win.");
     tapTile('hand', ORACLE);

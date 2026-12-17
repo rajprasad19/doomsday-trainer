@@ -19,7 +19,7 @@ export function deckFor(t: ScenarioTemplate, pile: readonly string[]): ReturnTyp
 /**
  * Play a reference line through the engine. Steps use card names, never ids:
  *   pile A|B|C|D|E           resolve Doomsday and lock in that pile (top first)
- *   startTurn | resolve | draw
+ *   passTurn | startTurn | resolve | draw
  *   cast X [alt|life|flashback] [exile=Y] [return=Y] [target=Y]
  *       (a counter with no target= aims at the top of the stack; Daze alt returns your first Island)
  *   cycle X [sac=Y] | sac X U | crack X U | fetch X | play X
@@ -55,6 +55,7 @@ function toActions(s: GameState, step: string): Action[] {
   rest = rest.replace(/ (\w+)=(.+?)(?= \w+=|$)/g, (_m, k: string, v: string) => { opts[k] = v; return ''; });
   switch (verb) {
     case 'startTurn': return [{ type: 'startTurn' }];
+    case 'passTurn': return [{ type: 'passTurn' }];
     case 'resolve': return [{ type: 'resolveTop' }];
     case 'draw': return [{ type: 'draw' }];
     case 'pile': {
