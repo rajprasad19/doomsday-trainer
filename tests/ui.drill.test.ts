@@ -45,7 +45,7 @@ beforeEach(() => {
 describe('playmat', () => {
   test('shows the scenario, the opponent and the zones', () => {
     openScenario('s01');
-    expect($('h1').textContent).toBe('End step, untap and draw');
+    expect($('h1').textContent).toBe('Pass the turn, untap and draw');
     expect($('.opp').textContent).toContain('No interaction');
     for (const z of ['stack', 'battlefield', 'hand', 'graveyard', 'exile', 'library']) expect($$(`[data-zone="${z}"]`)).toHaveLength(1);
     expect($('.deck .deck-count').textContent).toBe('55');
@@ -55,7 +55,7 @@ describe('playmat', () => {
     expect($('[data-zone="battlefield"] .tile.tapped').getAttribute('aria-label')).toBe('Underground Sea, tapped');
   });
 
-  test('banner tells you to resolve Doomsday, then to start your turn', () => {
+  test('banner tells you to resolve Doomsday, pass the turn, then start your turn', () => {
     openScenario('s01');
     expect(banner()).toBe("Goal: win with Thassa's Oracle. Resolve Doomsday and build your pile.");
     button('Resolve Doomsday').click();
@@ -65,7 +65,11 @@ describe('playmat', () => {
     S01_PILE.forEach(addToPile);
     button('Lock in pile').click();
     expect(life()).toBe('10');
+    expect(banner()).toBe('Keep playing, or pass the turn. On their turn you can still cast instants; then you untap and draw.');
+    expect(buttonIn($('.more-menu'), 'Pass the turn')).toBeTruthy();
+    button('Pass the turn').click();
     expect(banner()).toBe('Start your turn: untap, then draw.');
+    expect($$('.more-menu .pass-btn')).toHaveLength(0);
     expect($('.deck .deck-count').textContent).toBe('5');
     expect($('[data-zone="graveyard"]').textContent).toBe('Graveyard 1');
   });
@@ -99,6 +103,7 @@ describe('playmat', () => {
 
   test('tapping a hand card shows its main move first', () => {
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     expect(names('hand')).toEqual(['Consider']);
     tapTile('hand', 'Consider');
@@ -110,6 +115,7 @@ describe('playmat', () => {
 
   test('casting Consider asks the surveil choice; confirming draws', () => {
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     tapTile('hand', 'Consider');
     move('Cast ({U})');
@@ -124,6 +130,7 @@ describe('playmat', () => {
 
   test('drill 1 can be won by tapping only', () => {
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     tapTile('hand', 'Consider');
     move('Cast ({U})');
@@ -148,6 +155,7 @@ describe('playmat', () => {
   test('opponent Force appears on the stack in the Force drill, and your Daze answers it', () => {
     lock('s08', ['Street Wraith', 'Edge of Autumn', ORACLE, 'Brainstorm', 'Ponder']);
     expect($('.opp').textContent).toContain('Force of Will');
+    button('Pass the turn').click();
     button('Start my turn').click();
     tapTile('hand', 'Street Wraith');
     move('Cycle (2 life)');
@@ -173,6 +181,7 @@ describe('playmat', () => {
 
   test('a pending choice blocks other taps but Undo works', () => {
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     tapTile('hand', 'Consider');
     move('Cast ({U})');
@@ -194,6 +203,7 @@ describe('playmat', () => {
     expect($$('.choice')).toHaveLength(0);
     expect(button('Resolve Doomsday')).toBeTruthy();
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     button('Reset').click();
     expect(life()).toBe('20');
@@ -269,7 +279,7 @@ describe('stuck, and casts that skip the rules', () => {
   });
 
   test('after lock-in, Check sits in the bar, outlined, when the banner has no button', () => {
-    lock('s13', ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']);
+    lock('s13', ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']);
     const check = $('.bar .check-btn') as HTMLButtonElement;
     expect(check.textContent).toBe('Check');
     expect(check.classList.contains('primary')).toBe(false);
@@ -286,6 +296,7 @@ describe('stuck, and casts that skip the rules', () => {
 
   test('a card with no legal cast says why; Cast anyway waits under More moves', () => {
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     tapByHand('Island');
     tapByHand('Underground Sea');
@@ -299,12 +310,15 @@ describe('stuck, and casts that skip the rules', () => {
   });
 
   test("s13's Oracle: the main move sacrifices both Petals", () => {
-    lock('s13', ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']);
+    lock('s13', ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']);
     tapTile('hand', 'Ponder');
     move('Cast ({U})');
     button('Resolve').click();
-    ['Lotus Petal', ORACLE, 'Force of Will'].forEach(option);
+    ['Street Wraith', 'Lotus Petal', ORACLE].forEach(option);
     confirm();
+    tapTile('hand', 'Street Wraith');
+    move('Cycle (2 life)');
+    button('Resolve').click();
     tapTile('hand', 'Lotus Petal');
     move('Cast ({0})');
     button('Resolve').click();
@@ -312,7 +326,8 @@ describe('stuck, and casts that skip the rules', () => {
     move('Cast ({1}{U})');
     button('Resolve').click();
     option(ORACLE);
-    option('Force of Will');
+    confirm();
+    ['Force of Will', 'Brainstorm'].forEach(option);
     confirm();
     expect(banner()).toBe("Cast Thassa's Oracle to win.");
     tapTile('hand', ORACLE);
@@ -332,6 +347,7 @@ describe('check', () => {
 
   test('a win after a tool that skips the rules: "Won, but not by the rules", with the list', () => {
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     addMana('U');
     addMana('U');
@@ -355,6 +371,7 @@ describe('check', () => {
 
   test('a loss keeps its reason, and the list still shows', () => {
     lock('s01', S01_PILE);
+    button('Pass the turn').click();
     button('Start my turn').click();
     for (let i = 0; i < 5; i++) button('Draw').click();
     expect(banner()).toBe('You lost: You drew from an empty library.');

@@ -32,7 +32,7 @@ const STORM = 'Storm (When you cast this spell, copy it for each spell cast befo
 
 export const CARD_DATA: CardDef[] = [
   // ── The combo ────────────────────────────────────────────────
-  card('Doomsday', '{B}{B}{B}', 3, ['Instant'],
+  card('Doomsday', '{B}{B}{B}', 3, ['Sorcery'],
     'Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order. You lose half your life, rounded up.'),
   card("Thassa's Oracle", '{U}{U}', 2, ['Creature'],
     'When this creature enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game. (Each {U} in the mana costs of permanents you control counts toward your devotion to blue.)',

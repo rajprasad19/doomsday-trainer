@@ -14,7 +14,7 @@ function manaValueOf(cost: string): number {
 
 test('Doomsday text is verbatim', () => {
   expect(findCard('Doomsday')).toMatchObject({
-    cost: '{B}{B}{B}', types: ['Instant'],
+    cost: '{B}{B}{B}', types: ['Sorcery'],
     text: 'Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order. You lose half your life, rounded up.',
   });
 });

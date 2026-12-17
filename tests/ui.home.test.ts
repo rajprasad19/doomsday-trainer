@@ -55,7 +55,7 @@ describe('home', () => {
     boot(root, store);
     button('Start', $('.next-drill')).click();
     expect(window.location.hash).toBe('#drill');
-    expect(root.textContent).toContain('End step, untap and draw');
+    expect(root.textContent).toContain('Pass the turn, untap and draw');
   });
 
   test('Change goes to the lists screen', () => {
@@ -125,7 +125,7 @@ describe('all drills', () => {
     openDrills();
     ($('[data-scenario="s01"] .open') as HTMLButtonElement).click();
     expect(window.location.hash).toBe('#drill');
-    expect(root.textContent).toContain('End step, untap and draw');
+    expect(root.textContent).toContain('Pass the turn, untap and draw');
   });
 
   test('imported scenario appears in the list and Copy as JSON returns valid text', async () => {
@@ -162,6 +162,17 @@ describe('random spot', () => {
     button('Deal a random spot').click();
     expect(window.location.hash).toBe('#drill');
     expect(root.textContent).toMatch(/Random spot/);
+  });
+
+  test('the turn choice: Random, Win this turn or May pass the turn', () => {
+    const app = boot(root, store);
+    button('Random spot').click();
+    const select = $('#spot-pass') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Random', 'Win this turn', 'May pass the turn']);
+    select.value = 'yes';
+    select.dispatchEvent(new Event('change'));
+    button('Deal a random spot').click();
+    expect(app.drill!.history.present).toMatchObject({ step: 'main', canPass: true });
   });
 });
 

@@ -1,26 +1,27 @@
 import { INTERACTIONS, INTERACTION_IDS } from '../interactions';
 import { seedFromCode } from '../scenarios/random';
-import type { InteractionId, Step } from '../state';
+import type { InteractionId } from '../state';
 import type { App } from './app';
 import { h } from './dom';
 import { footer, screenHeader } from './home';
 
 // Screen state that survives re-renders while the page is open.
-const ui = { step: 'random' as Step | 'random', picked: new Set<InteractionId>(), spotError: '' };
+type PassChoice = 'random' | 'no' | 'yes';
+const ui = { pass: 'random' as PassChoice, picked: new Set<InteractionId>(), spotError: '' };
 
 export function resetSpotState(): void {
-  Object.assign(ui, { step: 'random', picked: new Set<InteractionId>(), spotError: '' });
+  Object.assign(ui, { pass: 'random', picked: new Set<InteractionId>(), spotError: '' });
 }
 
 export function renderSpot(root: HTMLElement, app: App): void {
   const rerender = () => app.render();
   const stepSelect = h('select', {
-    id: 'spot-step', 'aria-label': 'Timing',
-    onchange: (e: Event) => { ui.step = (e.target as HTMLSelectElement).value as Step | 'random'; },
+    id: 'spot-pass', 'aria-label': 'Turn',
+    onchange: (e: Event) => { ui.pass = (e.target as HTMLSelectElement).value as PassChoice; },
   },
-  h('option', { value: 'random', selected: ui.step === 'random' }, 'Random timing'),
-  h('option', { value: 'main', selected: ui.step === 'main' }, 'Your main phase'),
-  h('option', { value: 'oppEnd', selected: ui.step === 'oppEnd' }, "Opponent's end step"));
+  h('option', { value: 'random', selected: ui.pass === 'random' }, 'Random'),
+  h('option', { value: 'no', selected: ui.pass === 'no' }, 'Win this turn'),
+  h('option', { value: 'yes', selected: ui.pass === 'yes' }, 'May pass the turn'));
   const chips = INTERACTION_IDS.filter((id) => id !== 'none').map((id) => {
     const on = ui.picked.has(id);
     return h('button', {
@@ -30,7 +31,7 @@ export function renderSpot(root: HTMLElement, app: App): void {
   });
   const codeInput = h('input', { id: 'spot-code', class: 'code', placeholder: 'e.g. 3k9x2a', autocomplete: 'off', 'aria-label': 'Spot code' }) as HTMLInputElement;
   const deal = (seed: number) => {
-    const err = app.startSpot(seed, { step: ui.step, interaction: ui.picked.size ? [...ui.picked] : 'random' });
+    const err = app.startSpot(seed, { pass: ui.pass === 'random' ? 'random' : ui.pass === 'yes', interaction: ui.picked.size ? [...ui.picked] : 'random' });
     ui.spotError = err ?? '';
     if (err) rerender();
   };

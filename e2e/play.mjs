@@ -57,15 +57,17 @@ try {
     };
 
     // s13, the right way.
-    await start('s13', ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']);
+    await start('s13', ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']);
     check(await page.locator('.bar .check-btn').count() === 1, at('no outlined Check after lock-in'));
     await moreInside('s13 after lock-in (Check in the middle)');
     await tile('Ponder').click(); await move('Cast ({U})'); await bar('Resolve');
-    for (const nm of ['Lotus Petal', ORACLE, 'Force of Will']) await option(nm);
+    for (const nm of ['Street Wraith', 'Lotus Petal', ORACLE]) await option(nm);
     await confirm();
+    await tile('Street Wraith').click(); await move('Cycle (2 life)'); await bar('Resolve');
     await tile('Lotus Petal').click(); await move('Cast ({0})'); await bar('Resolve');
     await tile('Flow State').click(); await move('Cast ({1}{U})'); await bar('Resolve');
-    await option(ORACLE); await option('Force of Will'); await confirm();
+    await option(ORACLE); await confirm();
+    await option('Force of Will'); await option('Brainstorm'); await confirm();
     await tile(ORACLE).click();
     check(await page.locator('.moves button.primary').textContent() === 'Cast (sacrifice 2 Lotus Petals)', at('s13: the Oracle has no Petal cast'));
     check(await button('Cast anyway', page.locator('.moves')).count() === 0, at('s13: Cast anyway is a main move'));
@@ -90,6 +92,9 @@ try {
 
     // s01 with Add mana: a win that skipped the rules.
     await start('s01', ['Consider', 'Street Wraith', ORACLE, 'Force of Will', 'Brainstorm']);
+    check((await banner()).startsWith('Keep playing, or pass the turn.'), at(`s01: banner "${await banner()}"`));
+    await bar('Pass the turn');
+    check((await banner()) === 'Start your turn: untap, then draw.', at(`s01 after passing: banner "${await banner()}"`));
     await bar('Start my turn');
     await moreInside('s01 main phase');
     await page.locator('.more-menu > summary').click();
@@ -130,7 +135,7 @@ try {
     await chip.click({ trial: true });
     await page.locator('.sheet-inline').evaluate((el) => { el.scrollTop = 0; });
 
-    for (const nm of ['Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm', 'Daze']) await page.locator(`.pool button[data-name="${nm}"]`).click();
+    for (const nm of ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']) await page.locator(`.pool button[data-name="${nm}"]`).click();
     await page.locator('.sheet-inline').evaluate((el) => { el.scrollTop = 0; });
     check(await page.locator('.pool button').count() === 0, at('pool chips still shown at 5/5'));
     check(await inView(), at('Lock in out of view at 5/5'));

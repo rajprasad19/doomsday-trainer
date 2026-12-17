@@ -1,7 +1,7 @@
 import type { ManaColor } from './cards/types';
 
 export type Zone = 'hand' | 'battlefield' | 'graveyard' | 'library' | 'exile' | 'stack';
-/** Your main phase, or the opponent's end step (you untap, then draw). */
+/** Your main phase, or the opponent's turn after you pass (instants only; then you untap and draw). */
 export type Step = 'main' | 'oppEnd';
 export type ManaPool = Record<ManaColor, number>;
 export type InteractionId = 'force' | 'daze' | 'removal' | 'stifle' | 'surgical' | 'mindbreak' | 'counterspell' | 'discard' | 'none';
@@ -41,6 +41,8 @@ export interface GameState {
   interaction: InteractionId[];
   notes: string[];
   pileLocked: boolean;
+  /** The drill lets you pass the turn once (pass-the-turn lines); missing means no. */
+  canPass?: boolean;
   pending?: Pending;
   resolving?: Resolving;
   /** The opponent's interaction, held as cards; each is used once. */

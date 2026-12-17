@@ -27,7 +27,7 @@ test('3. an opponent spell on top: the log line plus Respond, or Resolve', () =>
 });
 
 test('4. Doomsday on the stack, pile not locked', () => {
-  expect(coach(stateWith({ stack: ['Doomsday'] }))).toEqual({
+  expect(coach(stateWith({ stack: ['Doomsday'] }, { canPass: true }))).toEqual({
     text: "Goal: win with Thassa's Oracle. Resolve Doomsday and build your pile.",
     button: { label: 'Resolve Doomsday', kind: 'buildPile' },
   });
@@ -206,4 +206,37 @@ test("the banner when no win is left, with Check", () => {
     text: "You can't win from here: no card that wins is left in your hand, library or on the stack.",
     button: { label: 'Check', kind: 'check' },
   });
+});
+
+// ── Pass the turn ──
+const PASS_TEXT = 'Keep playing, or pass the turn. On their turn you can still cast instants; then you untap and draw.';
+const PASS_BUTTON = { label: 'Pass the turn', kind: 'passTurn' };
+
+test('pass: a locked pile in your main phase with the right to pass offers Pass the turn', () => {
+  const s = stateWith({ hand: ['Ponder'], battlefield: ['Island'], library: ['A', 'B', ORACLE, 'D', 'E'] }, { pileLocked: true, canPass: true });
+  expect(coach(s)).toEqual({ text: PASS_TEXT, button: PASS_BUTTON });
+});
+
+test('pass: when the Oracle can win now, the banner says so instead', () => {
+  const s = stateWith({ hand: [ORACLE], battlefield: ['Island', 'Island'], library: ['A', 'B'] }, { pileLocked: true, canPass: true });
+  expect(coach(s)).toEqual({ text: "Cast Thassa's Oracle to win." });
+});
+
+test('pass: not offered with something on the stack, a choice pending, or without the right to pass', () => {
+  const base = { pileLocked: true, canPass: true };
+  expect(coach(stateWith({ stack: ['Consider'], library: ['A', 'B', ORACLE] }, base)).button?.kind).toBe('resolve');
+  const pending = stateWith({ library: ['A', 'B', ORACLE] }, { ...base, pending: { kind: 'pick', prompt: 'Pick one.', options: [], min: 0, max: 0 } });
+  expect(coach(pending)).toEqual({ text: 'Pick one.' });
+  expect(coach(stateWith({ library: ['A', 'B', ORACLE] }, { pileLocked: true })).button).toBeUndefined();
+});
+
+test('a game saved before Pass the turn existed (opponent\'s turn, no canPass) still offers Start my turn', () => {
+  const saved = stateWith({ library: [ORACLE] }, { pileLocked: true, step: 'oppEnd' });
+  delete (saved as Partial<GameState>).canPass;
+  expect(coach(saved).button).toEqual({ label: 'Start my turn', kind: 'startTurn' });
+});
+
+test('the goal line says "this turn" when the drill can\'t pass', () => {
+  expect(coach(stateWith({ stack: ['Doomsday'] })).text).toBe("Goal: win this turn with Thassa's Oracle. Resolve Doomsday and build your pile.");
+  expect(coach(stateWith({ stack: ['Doomsday'] }, { canPass: true })).text).toBe("Goal: win with Thassa's Oracle. Resolve Doomsday and build your pile.");
 });

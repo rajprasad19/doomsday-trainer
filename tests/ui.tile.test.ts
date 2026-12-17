@@ -26,7 +26,7 @@ test('a card without art keeps its text tile', () => {
   const t = make('Doomsday');
   expect(t.classList.contains('has-art')).toBe(false);
   expect(t.querySelector('img')).toBeNull();
-  expect(t.querySelector('.tile-type')!.textContent).toBe('Instant');
+  expect(t.querySelector('.tile-type')!.textContent).toBe('Sorcery');
 });
 
 test('triggers and opponent items get no art', () => {

@@ -13,6 +13,8 @@ export type Action =
   | { type: 'emptyMana' }
   /** Your turn begins: untap, empty the pool, reset storm (spells this turn), draw. */
   | { type: 'startTurn' }
+  /** End your turn after Doomsday: the opponent's turn comes next, where you can still cast instants. */
+  | { type: 'passTurn' }
   /** Cast a spell; `force` skips the cost and timing checks ("Cast anyway"). */
   | { type: 'cast'; id: string; mode?: CastMode; exileId?: string; returnId?: string; targetId?: string; force?: boolean; petals?: PetalUse[] }
   /** mana: tap for `color`; sacMana: Lotus Petal; crack: LED; cycle: from hand; fetch: fetchland. */
@@ -24,6 +26,13 @@ export type Action =
   | { type: 'choose'; picks: string[] }
   /** Doomsday resolving: instance ids from library + graveyard, top card first. */
   | { type: 'lockPile'; pile: string[] };
+
+/** You may pass the turn now: the drill allows it, the pile is locked and nothing is waiting on you. */
+export function canPassTurn(s: GameState): boolean {
+  return !!s.canPass && s.step === 'main' && s.pileLocked && !s.zones.stack.length && !s.pending && !s.resolving && !s.outcome;
+}
+
+const LAND_DROP_NOTE = 'Land drop used this turn.';
 
 export const LOST_EMPTY_LIBRARY = 'You drew from an empty library.';
 export const LOST_NO_LIFE = 'Your life reached 0.';
@@ -96,7 +105,16 @@ function apply(next: GameState, a: Action, extra: readonly CardDef[]): GameState
       for (const k of Object.keys(next.mana) as ManaColor[]) next.mana[k] = 0;
       next.storm = 0;
       next.step = 'main';
+      next.notes = next.notes.filter((n) => n !== LAND_DROP_NOTE);
       drawCards(next, 1);
+      return next;
+    case 'passTurn':
+      if (!canPassTurn(next)) throw new Error("You can't pass the turn now.");
+      for (const k of Object.keys(next.mana) as ManaColor[]) next.mana[k] = 0;
+      next.storm = 0;
+      next.step = 'oppEnd';
+      next.canPass = false;
+      next.log.push("You pass the turn. The opponent does nothing but hold their interaction.");
       return next;
     case 'tap': {
       const card = next.zones.battlefield.find((c) => c.id === a.id);

@@ -4,9 +4,10 @@ import { opponentOnStart } from '../engine/opponent';
 import { INTERACTION_IDS } from '../interactions';
 import { blackManaAvailable, makesBlack } from '../mana';
 import { mulberry32, pick, shuffle } from '../rng';
-import { emptyState, type GameState, type InteractionId, type Step } from '../state';
+import { emptyState, type GameState, type InteractionId } from '../state';
 
-export interface SpotOptions { step?: Step | 'random'; interaction?: InteractionId[] | 'random' }
+/** pass: the spot lets you pass the turn once (a pass-the-turn line); 'random' picks. */
+export interface SpotOptions { pass?: boolean | 'random'; interaction?: InteractionId[] | 'random' }
 export type SpotResult = { ok: true; state: GameState; code: string } | { ok: false; reason: string };
 
 const LIVES = [20, 18, 17, 15, 13, 11, 9, 7];
@@ -62,7 +63,11 @@ export function dealRandomSpot(deck: ParseResult, seed: number, opts: SpotOption
   }
 
   for (const c of bag) put('library', c);
-  s.step = opts.step && opts.step !== 'random' ? opts.step : pick<Step>(['main', 'oppEnd'], rand);
+  // Doomsday is a sorcery, so every spot is in your main phase. The pick always happens, so a code
+  // deals the same cards whatever pass choice it's dealt with.
+  const randomPass = pick<boolean>([false, true], rand);
+  s.step = 'main';
+  s.canPass = opts.pass === undefined || opts.pass === 'random' ? randomPass : opts.pass;
   s.life = pick(LIVES, rand);
   if (Array.isArray(opts.interaction)) s.interaction = [...opts.interaction];
   else {
