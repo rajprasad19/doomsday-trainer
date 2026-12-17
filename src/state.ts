@@ -1,7 +1,7 @@
 import type { ManaColor } from './cards/types';
 
 export type Zone = 'hand' | 'battlefield' | 'graveyard' | 'library' | 'exile' | 'stack';
-/** Your main phase, or the opponent's end step (you untap, then draw). */
+/** Your main phase, or the opponent's turn after you pass (instants only; then you untap and draw). */
 export type Step = 'main' | 'oppEnd';
 export type ManaPool = Record<ManaColor, number>;
 export type InteractionId = 'force' | 'daze' | 'removal' | 'stifle' | 'surgical' | 'mindbreak' | 'counterspell' | 'discard' | 'none';

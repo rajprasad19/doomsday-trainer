@@ -523,7 +523,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     life: 20, storm: 3, step: 'main', interaction: ['none'], notes: ['Land drop used this turn.'],
     references: [{
       pile: ["Thassa's Oracle", 'Brainstorm', 'Daze', 'Street Wraith', 'Force of Will'],
-      why: 'Doomsday exiles Ponder and Dark Ritual, so only Doomsday (an instant) is in your graveyard and Flow State takes one card. Four mana pays for Flow State and the Oracle and nothing else, so the rest must be free: put the second Street Wraith fourth, just under the three cards Flow State sees, and it is your next draw. Taking the Wraith and putting the Oracle fourth works too.',
+      why: 'Doomsday exiles Ponder and Dark Ritual, so only Doomsday (a sorcery, and no instant) is in your graveyard and Flow State takes one card. Four mana pays for Flow State and the Oracle and nothing else, so the rest must be free: put the second Street Wraith fourth, just under the three cards Flow State sees, and it is your next draw. Taking the Wraith and putting the Oracle fourth works too.',
       line: [
         '1. Lock in: life 20 → 10. Library 5. Ponder and Dark Ritual are exiled; only Doomsday is in your graveyard.',
         '2. Cast Flow State (Sea + Sea). No sorcery in your graveyard, so take one card: Thassa\'s Oracle. Brainstorm and Daze go to the bottom. Library 4.',

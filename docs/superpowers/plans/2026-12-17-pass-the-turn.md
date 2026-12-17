@@ -99,3 +99,12 @@
 ### Finish
 - Run `npx vitest run`, `npx tsc --noEmit -p .`, `npm run build`, `npm run e2e` and `SMOKE_WIDTH=360 node e2e/smoke.mjs`.
 - Self-review, push, open the PR, wait for CI, merge, republish the artifact.
+
+## Rulings made while building
+- **s13 has a new answer and title ("Flow State with no instant").** The old answer used Doomsday as the instant that triggers Flow State's two-card bonus. With Doomsday a sorcery, the graveyard holds two sorceries and no instant, so Flow State gives one card. The bonus can't be reached with the drill's mana: Brainstorm would need a sixth mana, and Dark Ritual would use up a blue source. The new answer cycles a Street Wraith to make up the card. If this is wrong, the drill teaches a weaker line than exists.
+- **s14's explanation called Doomsday "an instant".** Its conclusion (Flow State takes one card) still holds, so only the wording changed.
+- **Tests that asserted the old type now assert the truth:** card data, the tile type, and Personal Tutor (which can now find Doomsday).
+- **The pass-button UI tests live in Task 3, not Task 2.** No drill allowed passing until the drills changed.
+- **The random spot always draws its pass pick**, so a spot code deals the same cards whatever the pass choice. Codes dealt with the default "Random" timing are unchanged. Codes dealt with a fixed timing before this change now deal different cards. Cost if wrong: a few old shared codes change.
+- **No reference line needed re-tracing.** All nine pass-the-turn answers still win with the pass added.
+- **The final review was a self-review**, not a fresh reviewer.
