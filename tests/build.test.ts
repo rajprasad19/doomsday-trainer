@@ -3,6 +3,7 @@ import { parseDecklist } from '../src/decklist';
 import { DEFAULT_LIST_TEXT } from '../src/defaultList';
 import { buildFromTemplate, poolCounts, validateTemplate } from '../src/scenarios/build';
 import type { ScenarioTemplate } from '../src/scenarios/types';
+import { castCheck } from '../src/engine/play';
 
 const deck = parseDecklist(DEFAULT_LIST_TEXT);
 
@@ -19,6 +20,35 @@ function tmpl(patch: Partial<ScenarioTemplate> = {}): ScenarioTemplate {
 }
 
 describe('buildFromTemplate', () => {
+  test('a drill that can\'t pass gives no right to pass', () => {
+    const r = buildFromTemplate(tmpl(), deck);
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.state.canPass ?? false).toBe(false);
+  });
+
+  test('an old end-step template is read as your main phase with the right to pass', () => {
+    const r = buildFromTemplate(tmpl({ step: 'oppEnd' }), deck);
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.state).toMatchObject({ step: 'main', canPass: true });
+  });
+
+  test('an imported end-step drill with Doomsday in hand can cast it', () => {
+    const v = validateTemplate(JSON.parse(JSON.stringify(tmpl({
+      step: 'oppEnd', hand: ['Doomsday'], stack: [], graveyard: [],
+      battlefield: [{ name: 'Underground Sea' }, { name: 'Underground Sea' }, { name: 'Underground Sea' }],
+    }))));
+    if (!v.ok) throw new Error(v.errors.join('; '));
+    const r = buildFromTemplate(v.template, deck);
+    if (!r.ok) throw new Error('expected ok');
+    expect(castCheck(r.state, r.state.zones.hand[0]!.id).ok).toBe(true);
+  });
+
+  test('validation accepts a boolean passTurn and refuses anything else', () => {
+    expect(validateTemplate(JSON.parse(JSON.stringify(tmpl({ passTurn: true })))).ok).toBe(true);
+    const bad = validateTemplate({ ...JSON.parse(JSON.stringify(tmpl())), passTurn: 'yes' });
+    expect(bad.ok ? [] : bad.errors).toContain('passTurn: must be true or false');
+  });
+
   test('library is list minus fixed cards', () => {
     const r = buildFromTemplate(tmpl(), deck);
     if (!r.ok) throw new Error('expected ok');
@@ -34,9 +64,9 @@ describe('buildFromTemplate', () => {
   });
 
   test('builds counters, step, interaction', () => {
-    const r = buildFromTemplate(tmpl({ step: 'oppEnd' }), deck);
+    const r = buildFromTemplate(tmpl({ passTurn: true }), deck);
     if (!r.ok) throw new Error('expected ok');
-    expect(r.state).toMatchObject({ life: 14, storm: 2, step: 'oppEnd', interaction: ['daze'], notes: ['They have one card'], pileLocked: false });
+    expect(r.state).toMatchObject({ life: 14, storm: 2, step: 'main', canPass: true, interaction: ['daze'], notes: ['They have one card'], pileLocked: false });
     expect(r.state.mana).toEqual({ W: 0, U: 1, B: 0, R: 0, G: 0, C: 0 });
   });
 

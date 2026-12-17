@@ -16,6 +16,6 @@ export const INTERACTION_TAGS = ['daze', 'force of will', 'stifle', 'surgical', 
 export function wikiFor(tags: readonly string[]): { label: string; href: string } {
   if (tags.some((t) => INTERACTION_TAGS.includes(t))) return WIKI_LINKS[3]!;
   if (tags.includes('brainstorm')) return WIKI_LINKS[1]!;
-  if (tags.includes('end step')) return WIKI_LINKS[2]!;
+  if (tags.includes('pass the turn')) return WIKI_LINKS[2]!;
   return WIKI_LINKS[0]!;
 }

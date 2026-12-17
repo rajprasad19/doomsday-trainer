@@ -24,7 +24,10 @@ export interface ScenarioTemplate {
   life: number;
   storm: number;
   mana?: Partial<ManaPool>;
+  /** 'oppEnd' is kept for old custom drills: it is read as 'main' with passTurn. */
   step: Step;
+  /** You may pass the turn once after Doomsday (a pass-the-turn line). */
+  passTurn?: boolean;
   interaction: InteractionId[];
   notes?: string[];
   references: ReferenceAnswer[];

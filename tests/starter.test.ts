@@ -13,6 +13,16 @@ test('15 scenarios with unique ids s01…s15', () => {
   expect(STARTER_SCENARIOS.map((s) => s.id)).toEqual(Array.from({ length: 15 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));
 });
 
+test('no drill starts on the opponent\'s turn: Doomsday is a sorcery', () => {
+  expect(STARTER_SCENARIOS.filter((s) => s.step !== 'main').map((s) => s.id)).toEqual([]);
+  expect(STARTER_SCENARIOS.filter((s) => s.tags.includes('end step')).map((s) => s.id)).toEqual([]);
+});
+
+test('the six pass-the-turn drills let you pass, the rest are won this turn', () => {
+  expect(STARTER_SCENARIOS.filter((s) => s.passTurn).map((s) => s.id)).toEqual(['s01', 's07', 's08', 's09', 's10', 's12']);
+  expect(STARTER_SCENARIOS.filter((s) => s.tags.includes('pass the turn')).map((s) => s.id)).toEqual(['s01', 's07', 's08', 's09', 's10', 's12']);
+});
+
 describe.each(STARTER_SCENARIOS.map((s) => [s.id, s] as const))('%s', (_id, s) => {
   test('passes validateTemplate', () => {
     const r = validateTemplate(JSON.parse(JSON.stringify(s)));

@@ -47,7 +47,9 @@ export function buildFromTemplate(t: ScenarioTemplate, deck: ParseResult, seed?:
 
   s.life = t.life;
   s.storm = t.storm;
-  s.step = t.step;
+  // Doomsday is a sorcery: an old end-step drill becomes a pass-the-turn drill in your main phase.
+  s.step = 'main';
+  s.canPass = t.passTurn === true || t.step === 'oppEnd';
   s.interaction = [...t.interaction];
   s.notes = [...(t.notes ?? [])];
   for (const c of MANA_COLORS) s.mana[c] = t.mana?.[c] ?? 0;
@@ -113,6 +115,7 @@ export function validateTemplate(
     }
   }
   if (o.step !== 'main' && o.step !== 'oppEnd') errors.push("step: must be 'main' or 'oppEnd'");
+  if (o.passTurn !== undefined && typeof o.passTurn !== 'boolean') errors.push('passTurn: must be true or false');
   if (!Array.isArray(o.interaction)) errors.push('interaction: must be a list');
   else o.interaction.forEach((v, i) => {
     if (!INTERACTION_IDS.includes(v as never)) errors.push(`interaction[${i}]: unknown interaction '${String(v)}'`);

@@ -8,27 +8,28 @@ const SEA = 'Underground Sea';
 const tapped = (name: string) => ({ name, tapped: true });
 const untapped = (name: string) => ({ name });
 
-const END_STEP = "You cast Doomsday at the end of the opponent's turn. In the sandbox, untap your lands and draw to start your turn.";
+const PASS_TURN = "You cast Doomsday in your main phase. Resolve it, build the pile, then pass the turn. On their turn the opponent only uses what's shown. Then untap and draw.";
 
 export const STARTER_SCENARIOS: ScenarioTemplate[] = [
   {
-    id: 's01', title: 'End step, untap and draw', difficulty: 1, tags: ['end step', 'basics'],
-    brief: `${END_STEP} Your hand is empty and the opponent has nothing.`,
+    id: 's01', title: 'Pass the turn, untap and draw', difficulty: 1, tags: ['pass the turn', 'basics'],
+    brief: `${PASS_TURN} Your hand is empty and the opponent has nothing.`,
     hand: [], battlefield: [tapped(SEA), untapped(SEA), untapped('Island')], graveyard: ['Dark Ritual'], stack: ['Doomsday'],
-    life: 20, storm: 2, step: 'oppEnd', interaction: ['none'],
+    life: 20, storm: 2, step: 'main', passTurn: true, interaction: ['none'],
     references: [
       {
         pile: ['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm'],
         why: 'The draw step is a free card. One cantrip plus one free cycler takes the library down to 2, and three lands pay for both spells.',
         line: [
           '1. Lock in: life 20 → 10. Library 5.',
-          '2. Untap. Draw Consider. Library 4.',
+          '2. Pass the turn. Untap, then draw Consider. Library 4.',
           '3. Cast Consider (Island). Surveil: keep Street Wraith on top. Draw it. Library 3.',
           '4. Cycle Street Wraith (life 10 → 8). Draw Thassa\'s Oracle. Library 2.',
           '5. Cast Thassa\'s Oracle (Sea + Sea). Trigger: devotion 2 ≥ 2 cards. You win.',
         ],
         play: [
           "pile Consider|Street Wraith|Thassa's Oracle|Force of Will|Brainstorm",
+          "passTurn",
           "startTurn",
           "cast Consider",
           "resolve",
@@ -45,13 +46,14 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         why: 'Same shape with Ponder as the cantrip: any one-mana card that draws one works here.',
         line: [
           '1. Lock in: life 20 → 10. Library 5.',
-          '2. Untap. Draw Ponder. Library 4.',
+          '2. Pass the turn. Untap, then draw Ponder. Library 4.',
           '3. Cast Ponder (Island). Keep the order. Draw Street Wraith. Library 3.',
           '4. Cycle Street Wraith (life 10 → 8). Draw Thassa\'s Oracle. Library 2.',
           '5. Cast Thassa\'s Oracle (Sea + Sea). Devotion 2 ≥ 2. You win.',
         ],
         play: [
           "pile Ponder|Street Wraith|Thassa's Oracle|Force of Will|Brainstorm",
+          "passTurn",
           "startTurn",
           "cast Ponder",
           "resolve",
@@ -227,16 +229,16 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     }],
   },
   {
-    id: 's07', title: 'They have Daze', difficulty: 2, tags: ['end step', 'daze'],
-    brief: `${END_STEP} The opponent holds exactly one Daze.`,
+    id: 's07', title: 'They have Daze', difficulty: 2, tags: ['pass the turn', 'daze'],
+    brief: `${PASS_TURN} The opponent holds exactly one Daze.`,
     hand: [], battlefield: [tapped(SEA), tapped(SEA), tapped(SEA), untapped('Island')], graveyard: [], stack: ['Doomsday'],
-    life: 18, storm: 1, step: 'oppEnd', interaction: ['daze'],
+    life: 18, storm: 1, step: 'main', passTurn: true, interaction: ['daze'],
     references: [{
       pile: ['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Ponder'],
       why: 'Four mana is exactly cantrip + Oracle + one for Daze. Keep a land up through the cantrip, so their Daze waits for the Oracle; then you pay, and they have nothing left.',
       line: [
         '1. Lock in: life 18 → 9. Library 5.',
-        '2. Untap. Draw Consider. Library 4.',
+        '2. Pass the turn. Untap, then draw Consider. Library 4.',
         '3. Cast Consider (Island), keeping three Seas up. They only Daze a spell you can\'t pay one more for, so they wait.',
         '4. Surveil: keep Street Wraith on top. Draw it. Library 3.',
         '5. Cycle Street Wraith (life 9 → 7). Abilities can\'t be Dazed. Draw Thassa\'s Oracle. Library 2.',
@@ -244,6 +246,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
       ],
       play: [
         "pile Consider|Street Wraith|Thassa's Oracle|Force of Will|Ponder",
+        "passTurn",
         "startTurn",
         "cast Consider",
         "resolve",
@@ -259,17 +262,17 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     }],
   },
   {
-    id: 's08', title: 'They have Force of Will', difficulty: 3, tags: ['end step', 'force of will'],
-    brief: `${END_STEP} The opponent is tapped out but holds Force of Will and a blue card to pitch. You kept a Daze.`,
+    id: 's08', title: 'They have Force of Will', difficulty: 3, tags: ['pass the turn', 'force of will'],
+    brief: `${PASS_TURN} The opponent is tapped out but holds Force of Will and a blue card to pitch. You kept a Daze.`,
     hand: ['Daze'], battlefield: [tapped(SEA), tapped(SEA), tapped(SEA), untapped('Island')], graveyard: [], stack: ['Doomsday'],
-    life: 16, storm: 1, step: 'oppEnd', interaction: ['force'],
+    life: 16, storm: 1, step: 'main', passTurn: true, interaction: ['force'],
     notes: ['The opponent tapped out on their turn: they can\'t pay for your Daze.'],
     references: [{
       pile: ['Street Wraith', 'Edge of Autumn', "Thassa's Oracle", 'Brainstorm', 'Ponder'],
       why: 'Dig with cycling only, because abilities can\'t be Forced. Then the Oracle is your only spell, and your Daze answers their Force.',
       line: [
         '1. Lock in: life 16 → 8. Library 5.',
-        '2. Untap. Draw Street Wraith. Library 4.',
+        '2. Pass the turn. Untap, then draw Street Wraith. Library 4.',
         '3. Cycle Street Wraith (life 8 → 6). Draw Edge of Autumn. Library 3.',
         '4. Cycle Edge of Autumn, sacrificing a Sea. Draw Thassa\'s Oracle. Library 2.',
         '5. Cast Thassa\'s Oracle (Sea + Sea). They Force it. Daze the Force by returning the Island; they can\'t pay.',
@@ -277,6 +280,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
       ],
       play: [
         "pile Street Wraith|Edge of Autumn|Thassa's Oracle|Brainstorm|Ponder",
+        "passTurn",
         "startTurn",
         "cycle Street Wraith",
         "resolve",
@@ -291,17 +295,17 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     }],
   },
   {
-    id: 's09', title: 'They have Stifle', difficulty: 3, tags: ['end step', 'stifle'],
-    brief: `${END_STEP} The opponent holds Stifle with an Island open, and will Stifle whichever Oracle trigger would win.`,
+    id: 's09', title: 'They have Stifle', difficulty: 3, tags: ['pass the turn', 'stifle'],
+    brief: `${PASS_TURN} The opponent holds Stifle with an Island open, and will Stifle whichever Oracle trigger would win.`,
     hand: ['Street Wraith'], battlefield: [tapped(SEA), untapped(SEA), untapped(SEA), untapped('Island')], graveyard: ['Dark Ritual'],
-    stack: ['Doomsday'], life: 20, storm: 2, step: 'oppEnd', interaction: ['stifle'],
+    stack: ['Doomsday'], life: 20, storm: 2, step: 'main', passTurn: true, interaction: ['stifle'],
     references: [
       {
         pile: ["Thassa's Oracle", 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm'],
         why: 'Make the first trigger a real threat so they must Stifle it. The second Oracle then counts both for devotion: 4.',
         line: [
           '1. Lock in: life 20 → 10. Library 5.',
-          '2. Untap. Draw Thassa\'s Oracle. Library 4.',
+          '2. Pass the turn. Untap, then draw Thassa\'s Oracle. Library 4.',
           '3. Cycle the Street Wraith in hand (life 10 → 8). Draw Street Wraith. Library 3.',
           '4. Cycle it (life 8 → 6). Draw the second Oracle. Library 2.',
           '5. Cast the first Oracle (Sea + Sea). Devotion 2 ≥ 2, so they must Stifle the trigger.',
@@ -309,6 +313,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         ],
         play: [
           "pile Thassa's Oracle|Street Wraith|Thassa's Oracle|Force of Will|Brainstorm",
+          "passTurn",
           "startTurn",
           "cycle Street Wraith",
           "resolve",
@@ -327,7 +332,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         why: 'Or protect the one trigger: Stifle takes their only open mana, so they cannot pay for Daze. Daze is free (return your Island), so the Oracle still has both Seas.',
         line: [
           '1. Lock in: life 20 → 10. Library 5.',
-          '2. Untap. Draw Thassa\'s Oracle. Library 4.',
+          '2. Pass the turn. Untap, then draw Thassa\'s Oracle. Library 4.',
           '3. Cycle the Street Wraith in hand (life 10 → 8). Draw Street Wraith. Library 3.',
           '4. Cycle it (life 8 → 6). Draw Daze. Library 2.',
           '5. Cast Thassa\'s Oracle (Sea + Sea). They Stifle the trigger with their only Island.',
@@ -336,6 +341,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         ],
         play: [
           "pile Thassa's Oracle|Street Wraith|Daze|Force of Will|Brainstorm",
+          "passTurn",
           "startTurn",
           "cycle Street Wraith",
           "resolve",
@@ -351,10 +357,10 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     ],
   },
   {
-    id: 's10', title: 'They have Mindbreak Trap', difficulty: 2, tags: ['end step', 'mindbreak trap', 'spell count'],
-    brief: `${END_STEP} The opponent holds Mindbreak Trap: it is free once you cast a third spell in a turn.`,
+    id: 's10', title: 'They have Mindbreak Trap', difficulty: 2, tags: ['pass the turn', 'mindbreak trap', 'spell count'],
+    brief: `${PASS_TURN} The opponent holds Mindbreak Trap: it is free once you cast a third spell in a turn.`,
     hand: [], battlefield: [tapped(SEA), untapped(SEA), untapped('Island')], graveyard: ['Dark Ritual'], stack: ['Doomsday'],
-    life: 18, storm: 2, step: 'oppEnd', interaction: ['mindbreak'],
+    life: 18, storm: 2, step: 'main', passTurn: true, interaction: ['mindbreak'],
     notes: ['Dark Ritual and Doomsday were spells one and two, on their turn. Your turn starts the count again.'],
     references: [
       {
@@ -362,13 +368,14 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         why: 'Count your spells: Consider and the Oracle are only two, so the Trap never becomes free.',
         line: [
           '1. Lock in: life 18 → 9. Library 5.',
-          '2. Untap. Draw Consider. Library 4.',
+          '2. Pass the turn. Untap, then draw Consider. Library 4.',
           '3. Cast Consider (Island), spell one. Keep Street Wraith on top and draw it. Library 3.',
           '4. Cycle Street Wraith (life 9 → 7); cycling isn\'t casting. Draw Thassa\'s Oracle. Library 2.',
           '5. Cast Thassa\'s Oracle (Sea + Sea), spell two. Devotion 2 ≥ 2. You win.',
         ],
         play: [
           "pile Consider|Street Wraith|Thassa's Oracle|Force of Will|Brainstorm",
+          "passTurn",
           "startTurn",
           "cast Consider",
           "resolve",
@@ -385,13 +392,14 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
         why: 'Or cast nothing but the Oracle: two cyclers do all the digging.',
         line: [
           '1. Lock in: life 18 → 9. Library 5.',
-          '2. Untap. Draw Street Wraith. Library 4.',
+          '2. Pass the turn. Untap, then draw Street Wraith. Library 4.',
           '3. Cycle Street Wraith (life 9 → 7). Draw Edge of Autumn. Library 3.',
           '4. Cycle Edge of Autumn, sacrificing the Island. Draw Thassa\'s Oracle. Library 2.',
           '5. Cast Thassa\'s Oracle (Sea + Sea), your only spell. Devotion 2 ≥ 2. You win.',
         ],
         play: [
           "pile Street Wraith|Edge of Autumn|Thassa's Oracle|Brainstorm|Ponder",
+          "passTurn",
           "startTurn",
           "cycle Street Wraith",
           "resolve",
@@ -434,16 +442,16 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     }],
   },
   {
-    id: 's12', title: 'They have removal: the perfect pile', difficulty: 3, tags: ['end step', 'removal', 'perfect pile'],
-    brief: `${END_STEP} The opponent holds Swords to Plowshares and will exile the Oracle with its trigger on the stack. Your devotion then drops to 0.`,
+    id: 's12', title: 'They have removal: the perfect pile', difficulty: 3, tags: ['pass the turn', 'removal', 'perfect pile'],
+    brief: `${PASS_TURN} The opponent holds Swords to Plowshares and will exile the Oracle with its trigger on the stack. Your devotion then drops to 0.`,
     hand: ['Street Wraith'], battlefield: [tapped(SEA), untapped(SEA), untapped(SEA), untapped('Island')], graveyard: ['Dark Ritual'],
-    stack: ['Doomsday'], life: 18, storm: 2, step: 'oppEnd', interaction: ['removal'],
+    stack: ['Doomsday'], life: 18, storm: 2, step: 'main', passTurn: true, interaction: ['removal'],
     references: [{
       pile: ['Consider', 'Brainstorm', 'Edge of Autumn', "Thassa's Oracle", 'Daze'],
       why: 'Against removal, two cards left is not enough: devotion becomes 0 once the Oracle leaves. Draw the whole pile so 0 ≥ 0 still wins. The last card drawn is a Daze, in case they also have a counter.',
       line: [
         '1. Lock in: life 18 → 9. Library 5.',
-        '2. Untap. Draw Consider. Library 4.',
+        '2. Pass the turn. Untap, then draw Consider. Library 4.',
         '3. Cast Consider (Island). Surveil Brainstorm into the graveyard. Draw Edge of Autumn. Library 2.',
         '4. Cycle the Street Wraith in hand (life 9 → 7). Draw Thassa\'s Oracle. Library 1.',
         '5. Cycle Edge of Autumn, sacrificing the tapped Island. Draw Daze. Library 0.',
@@ -451,6 +459,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
       ],
       play: [
         "pile Consider|Brainstorm|Edge of Autumn|Thassa's Oracle|Daze",
+        "passTurn",
         "startTurn",
         "cast Consider",
         "resolve",

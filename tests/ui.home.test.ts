@@ -55,7 +55,7 @@ describe('home', () => {
     boot(root, store);
     button('Start', $('.next-drill')).click();
     expect(window.location.hash).toBe('#drill');
-    expect(root.textContent).toContain('End step, untap and draw');
+    expect(root.textContent).toContain('Pass the turn, untap and draw');
   });
 
   test('Change goes to the lists screen', () => {
@@ -125,7 +125,7 @@ describe('all drills', () => {
     openDrills();
     ($('[data-scenario="s01"] .open') as HTMLButtonElement).click();
     expect(window.location.hash).toBe('#drill');
-    expect(root.textContent).toContain('End step, untap and draw');
+    expect(root.textContent).toContain('Pass the turn, untap and draw');
   });
 
   test('imported scenario appears in the list and Copy as JSON returns valid text', async () => {
