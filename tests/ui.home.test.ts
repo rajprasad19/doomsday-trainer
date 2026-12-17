@@ -163,6 +163,17 @@ describe('random spot', () => {
     expect(window.location.hash).toBe('#drill');
     expect(root.textContent).toMatch(/Random spot/);
   });
+
+  test('the turn choice: Random, Win this turn or May pass the turn', () => {
+    const app = boot(root, store);
+    button('Random spot').click();
+    const select = $('#spot-pass') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Random', 'Win this turn', 'May pass the turn']);
+    select.value = 'yes';
+    select.dispatchEvent(new Event('change'));
+    button('Deal a random spot').click();
+    expect(app.drill!.history.present).toMatchObject({ step: 'main', canPass: true });
+  });
 });
 
 describe('lists screen', () => {

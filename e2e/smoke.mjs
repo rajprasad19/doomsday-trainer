@@ -63,11 +63,12 @@ try {
   await fits('home');
   await shot('home');
 
-  // s01, played by tapping, to a win.
+  // s01, played by tapping, to a win: pass the turn, untap and draw.
   await openDrill('s01');
   await buildPile(['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm']);
   const life = await page.locator('.counter[data-field="life"] .value').textContent();
   check(life === '10', `life after lock is ${life}, expected 10`);
+  await coach('Pass the turn');
   await coach('Start my turn');
   // Card text opens the card's panel; tiles with art carry it packed in the page.
   await page.locator('[data-zone="hand"] .tile[data-name="Consider"]').click();
@@ -110,6 +111,7 @@ try {
   // The Force drill: casting the Oracle draws their Force onto the stack.
   await openDrill('s08');
   await buildPile(['Street Wraith', 'Edge of Autumn', "Thassa's Oracle", 'Brainstorm', 'Ponder']);
+  await coach('Pass the turn');
   await coach('Start my turn');
   await play('Street Wraith', 'Cycle (2 life)');
   await coach('Resolve');

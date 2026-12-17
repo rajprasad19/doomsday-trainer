@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { parseDecklist } from '../src/decklist';
 import { DEFAULT_LIST_TEXT } from '../src/defaultList';
 import { blackManaAvailable } from '../src/mana';
+import { castCheck } from '../src/engine/play';
 import { dealRandomSpot, seedFromCode } from '../src/scenarios/random';
 
 const deck = parseDecklist(DEFAULT_LIST_TEXT);
@@ -46,12 +47,41 @@ describe('dealRandomSpot', () => {
     expect(r).toEqual({ ok: false, reason: "This list doesn't have enough black mana to cast Doomsday." });
   });
 
-  test('respects fixed step and interaction options', () => {
+  test('respects fixed pass and interaction options', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const r = dealRandomSpot(deck, seed, { step: 'oppEnd', interaction: ['stifle'] });
+      const yes = dealRandomSpot(deck, seed, { pass: true, interaction: ['stifle'] });
+      const no = dealRandomSpot(deck, seed, { pass: false });
+      if (!yes.ok || !no.ok) throw new Error('expected a spot');
+      expect(yes.state.canPass).toBe(true);
+      expect(yes.state.interaction).toEqual(['stifle']);
+      expect(no.state.canPass ?? false).toBe(false);
+    }
+  });
+
+  test('every spot starts in your main phase, where Doomsday can be cast', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = dealRandomSpot(deck, seed);
       if (!r.ok) throw new Error(r.reason);
-      expect(r.state.step).toBe('oppEnd');
-      expect(r.state.interaction).toEqual(['stifle']);
+      expect(r.state.step).toBe('main');
+      const dd = r.state.zones.hand.find((c) => c.name === 'Doomsday')!;
+      expect(castCheck(r.state, dd.id).problems).not.toContain("Sorceries can't be cast at the opponent's end step.");
+    }
+  });
+
+  test('random pass is dealt both ways', () => {
+    const passes = new Set<boolean>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = dealRandomSpot(deck, seed);
+      if (r.ok) passes.add(r.state.canPass ?? false);
+    }
+    expect([...passes].sort()).toEqual([false, true]);
+  });
+
+  test('a spot code deals the same cards whatever the pass choice', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const deals = [true, false, 'random' as const].map((pass) => dealRandomSpot(deck, seed, { pass }));
+      const zones = deals.map((r) => (r.ok ? JSON.stringify([r.state.zones, r.state.life, r.state.interaction]) : r.reason));
+      expect(new Set(zones).size).toBe(1);
     }
   });
 });
